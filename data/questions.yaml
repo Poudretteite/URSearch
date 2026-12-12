@@ -1,0 +1,20 @@
+# Zbiór pytań referencyjnych (~30): ~20 single, ~5 multi, ~5 unanswerable.
+# Dowód zapisujemy jako cytat, nie id chunka - działa dla każdego rozmiaru chunka.
+questions:
+  - id: q01
+    question: "Do kiedy trzeba złożyć wniosek o stypendium rektora?"
+    type: single              # single / multi / unanswerable
+    expected_answer: "TODO"
+    key_facts:
+      - "TODO"
+    evidence:
+      - doc_id: regulamin_swiadczen
+        page: 0
+        quote: "TODO krótki cytat ze źródła"
+
+  - id: q30
+    question: "Ile kosztuje miejsce parkingowe dla studenta?"
+    type: unanswerable
+    expected_answer: null
+    key_facts: []
+    evidence: []

@@ -1,0 +1,13 @@
+# Lista dokumentów. Pliki leżą w data/raw/ (nie trafiają do .zip).
+download_date: 2026-12-12
+documents:
+  - id: regulamin_studiow
+    title: Regulamin studiów Uniwersytetu Rzeszowskiego
+    url: https://www.ur.edu.pl/...           # TODO: prawdziwy URL
+    type: pdf                                 # pdf / html
+    file: regulamin_studiow.pdf
+  # - id: regulamin_swiadczen
+  #   title: Regulamin świadczeń dla studentów
+  #   url: https://...
+  #   type: pdf
+  #   file: regulamin_swiadczen.pdf

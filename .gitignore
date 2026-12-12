@@ -1,0 +1,16 @@
+# Środowisko
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Sekrety
+.env
+
+# Dane i pliki generowane (nie trafiają do .zip)
+data/raw/*
+!data/raw/.gitkeep
+indexes/*
+!indexes/.gitkeep
+results/*
+!results/.gitkeep

@@ -1,0 +1,55 @@
+# Ścieżki
+manifest: manifest.yaml
+raw_dir: data/raw
+index_dir: indexes            # indeksy w indexes/chunk_<size>/
+questions: data/questions.yaml
+results_dir: results
+
+# Chunking
+chunk_size: 256               # tokeny tokenizera e5: 128 / 256 / 512
+overlap_ratio: 0.15
+
+# Embeddingi
+embedding_model: intfloat/multilingual-e5-base
+query_prefix: "query: "
+passage_prefix: "passage: "
+
+# Retrieval
+method: semantic              # keyword / semantic / hybrid
+k: 5
+rrf_k: 60
+rrf_candidates: 50            # ile wyników z każdej metody bierze hybryda
+
+# Generacja
+refusal_sentence: "Dokumenty nie zawierają odpowiedzi na to pytanie."
+llm: local                    # local / api
+temperature: 0
+
+local:
+  base_url: http://localhost:11434
+  model: qwen2.5:7b
+
+api:
+  # Darmowy tier Gemini API (Google AI Studio): bez karty, z limitem zapytań.
+  # Aktualne darmowe modele i limity: https://aistudio.google.com/rate-limit
+  provider: gemini
+  model: gemini-3.8-flash         # darmowy na Free Tier (cennik Google, 12.12.2026)
+  # zapas przy zbyt niskich limitach: gemini-3.5-flash-lite (ceny 0.30 / 2.50)
+  api_key_env: GEMINI_API_KEY
+  max_tokens: 2048                # limit obejmuje też tokeny "thinking" - 512 mogłoby ucinać odpowiedzi
+  min_interval_s: 7               # odstęp między zapytaniami (~8/min), żeby nie trafić w limit
+  max_retries: 5                  # ponowienia po błędzie 429 (przekroczony limit)
+  # Na darmowym tierze płacisz 0. Ceny płatnego tieru (USD / 1M tokenów) służą tylko
+  # do oszacowania kosztu w E3 - sprawdź je na https://ai.google.dev/gemini-api/docs/pricing
+  # ceny 3.8 Flash obowiązujące do 31.12.2026 (od 1.01.2027: 1.50 / 7.50)
+  price_input_per_mtok: 0.75
+  price_output_per_mtok: 3.75     # wliczając tokeny "thinking"
+
+# Eksperymenty
+experiments:
+  E1:
+    chunk_sizes: [128, 256, 512]
+    ks: [3, 5]
+    method: semantic
+  E2:
+    methods: [keyword, semantic, hybrid]
