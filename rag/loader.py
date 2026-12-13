@@ -7,7 +7,7 @@ from .models import Document
 
 
 def load_manifest_documents(manifest: dict, raw_dir: str | Path) -> list[Document]:
-    """Dla każdej pozycji manifestu wywołuje odpowiedni ekstraktor i clean_pages()."""
+    """Dla każdej pozycji manifestu wywołuje ekstraktor wg pola type (pdf/html/docx) i clean_pages()."""
     raise NotImplementedError
 
 
@@ -18,6 +18,12 @@ def extract_pdf(path: Path) -> list[str]:
 
 def extract_html(path: Path) -> list[str]:
     """BeautifulSoup: główny tekst strony (bez nav/footer/script) jako jedna 'strona'."""
+    raise NotImplementedError
+
+
+def extract_docx(path: Path) -> list[str]:
+    """python-docx: akapity (doc.paragraphs) i tabele (doc.tables) jako jedna 'strona'.
+    DOCX nie ma numerów stron, więc cytowania wskażą dokument (i ewentualnie paragraf §)."""
     raise NotImplementedError
 
 

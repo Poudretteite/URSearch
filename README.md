@@ -21,8 +21,15 @@ Cały projekt jest bezpłatny: model lokalny przez Ollamę, model komercyjny w d
 
 ## Dane
 
-Dokumenty nie są dołączone. Pobierz pliki z adresów w `manifest.yaml` do `data/raw/`
-(nazwy plików jak w polu `file`).
+Dokumenty nie są dołączone. Korpus (23 publiczne dokumenty ze strony www.ur.edu.pl,
+stan na dzień podany w `manifest.yaml`) pobiera komenda:
+
+```powershell
+python -m rag.cli download
+```
+
+Pliki trafiają do `data/raw/`. Strona uczelni może z czasem zmienić adresy lub wersje
+dokumentów - wtedy trzeba zaktualizować `manifest.yaml`.
 
 ## Użycie
 

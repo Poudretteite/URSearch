@@ -1,6 +1,7 @@
 """CLI: build-index, ask, evaluate.
 
 Przykłady:
+    python -m rag.cli download
     python -m rag.cli build-index --chunk-size 256
     python -m rag.cli ask "Jak złożyć wniosek o egzamin poprawkowy?" --method hybrid --k 5
     python -m rag.cli evaluate --experiment E1
@@ -8,8 +9,18 @@ Przykłady:
 from __future__ import annotations
 
 import argparse
+import sys
 
 from .config import load_config
+
+
+def cmd_download(cfg: dict, force: bool) -> None:
+    """Pobiera dokumenty z manifestu do raw_dir."""
+    from .config import load_yaml
+    from .download import download_corpus
+    errors = download_corpus(load_yaml(cfg["manifest"]), cfg["raw_dir"], force=force)
+    if errors:
+        raise SystemExit(f"Nie pobrano {len(errors)} dokumentów")
 
 
 def cmd_build_index(cfg: dict) -> None:
@@ -28,9 +39,16 @@ def cmd_evaluate(cfg: dict, experiment: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Polskie znaki w konsoli Windows niezależnie od jej strony kodowej.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+
     p = argparse.ArgumentParser(prog="rag", description="RAG nad regulaminami UR")
     p.add_argument("--config", default="config.yaml")
     sub = p.add_subparsers(dest="command", required=True)
+
+    d = sub.add_parser("download", help="pobierz dokumenty z manifestu do data/raw")
+    d.add_argument("--force", action="store_true", help="pobierz ponownie istniejące pliki")
 
     b = sub.add_parser("build-index", help="zbuduj indeksy dla danego rozmiaru chunka")
     b.add_argument("--chunk-size", type=int, dest="chunk_size")
@@ -49,7 +67,9 @@ def main(argv: list[str] | None = None) -> None:
     overrides = {k: getattr(args, k, None) for k in ("chunk_size", "method", "k", "llm")}
     cfg = load_config(args.config, **overrides)
 
-    if args.command == "build-index":
+    if args.command == "download":
+        cmd_download(cfg, args.force)
+    elif args.command == "build-index":
         cmd_build_index(cfg)
     elif args.command == "ask":
         cmd_ask(cfg, args.question)
