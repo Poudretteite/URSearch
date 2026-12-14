@@ -28,6 +28,9 @@ temperature: 0
 local:
   base_url: http://localhost:11434
   model: qwen2.5:7b
+  num_ctx: 8192                 # domyślne 4096 nie mieści k=5 chunków po 512 tokenów
+  num_predict: 1024             # limit długości odpowiedzi
+  seed: 42                      # razem z temperature 0: powtarzalne odpowiedzi
 
 api:
   # Darmowy tier Gemini API (Google AI Studio): bez karty, z limitem zapytań.

@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .config import load_config
+from .config import load_config, load_dotenv
 
 
 def cmd_download(cfg: dict, force: bool) -> None:
@@ -64,9 +64,36 @@ def cmd_build_index(cfg: dict, all_sizes: bool = False) -> None:
         print(f"  gotowe w {time.perf_counter() - t0:.0f} s")
 
 
-def cmd_ask(cfg: dict, question: str) -> None:
+def cmd_ask(cfg: dict, question: str, show_chunks: bool = False) -> None:
     """retriever -> generator; drukuje odpowiedź i listę źródeł [n] tytuł, s. X, URL."""
-    raise NotImplementedError
+    from .config import load_yaml
+    from .generator import Generator, doc_meta_from_manifest, source_label
+    from .llm import make_client
+    from .retriever import Retriever
+
+    retriever = Retriever.from_config(cfg)
+    retrieved = retriever.retrieve(question, cfg["k"], cfg["method"])
+    doc_meta = doc_meta_from_manifest(load_yaml(cfg["manifest"]))
+    llm = make_client(cfg)
+    response, citations, refused = Generator(llm, cfg["refusal_sentence"], doc_meta).answer(
+        question, retrieved)
+
+    if show_chunks:
+        print("Znalezione fragmenty:")
+        for n, r in enumerate(retrieved, 1):
+            label = source_label(doc_meta, r.chunk.doc_id, r.chunk.page)
+            print(f"  [{n}] {r.score:.3f} {label}\n      {r.chunk.text[:200]!r}")
+        print()
+    print(response.text)
+    if citations:
+        print("\nŹródła:")
+        for c in citations:
+            print(f"  [{c.number}] {source_label(doc_meta, c.chunk.doc_id, c.chunk.page)} - {c.url}")
+    elif not refused:
+        print("\n(odpowiedź bez cytowań)")
+    print(f"\n[{llm.name} | {cfg['method']}, k={cfg['k']}, chunk={cfg['chunk_size']} | "
+          f"{response.latency_s:.1f} s | tokeny: {response.input_tokens} wej. / "
+          f"{response.output_tokens} wyj.]")
 
 
 def cmd_evaluate(cfg: dict, experiment: str) -> None:
@@ -97,11 +124,13 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("--k", type=int)
     a.add_argument("--chunk-size", type=int, dest="chunk_size")
     a.add_argument("--llm", choices=["local", "api"])
+    a.add_argument("--show-chunks", action="store_true", help="pokaż znalezione fragmenty")
 
     e = sub.add_parser("evaluate", help="uruchom eksperyment")
     e.add_argument("--experiment", choices=["E1", "E2", "E3"], required=True)
 
     args = p.parse_args(argv)
+    load_dotenv()
     overrides = {k: getattr(args, k, None) for k in ("chunk_size", "method", "k", "llm")}
     cfg = load_config(args.config, **overrides)
 
@@ -110,7 +139,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "build-index":
         cmd_build_index(cfg, args.all_sizes)
     elif args.command == "ask":
-        cmd_ask(cfg, args.question)
+        cmd_ask(cfg, args.question, args.show_chunks)
     elif args.command == "evaluate":
         cmd_evaluate(cfg, args.experiment)
 
