@@ -67,9 +67,21 @@ Pierwsze `build-index` pobiera model embeddingów `intfloat/multilingual-e5-base
 to katalog `indexes/chunk_<rozmiar>/` z plikami `faiss.index`, `bm25.pkl`,
 `chunks.jsonl` i `meta.json` (parametry budowy).
 
+## Dokumentacja i paczka do oddania
+
+```powershell
+python scripts/md_to_pdf.py docs/dokumentacja.md docs/dokumentacja.pdf
+python scripts/make_zip.py        # -> dist/projekt_wzwi.zip
+```
+
+Paczka zawiera kod, testy, pytania, wyniki i dokumentację; pomija dokumenty źródłowe
+i indeksy (odtwarzane komendami `download` i `build-index --all`), `.venv`, logi i `.env`.
+Przed zapisem skrypt sprawdza, czy w żadnym pliku nie ma klucza API.
+
 ## Struktura
 
 - `rag/` - loader, chunker, indexer, retriever (keyword/semantic/hybrid RRF), generator, klienci LLM, CLI
 - `eval/` - metryki, eksperymenty E1-E4, wykresy
+- `scripts/` - konwersja dokumentacji do PDF, paczka .zip
 - `data/questions.yaml` - zbiór pytań referencyjnych
 - `indexes/`, `results/` - pliki generowane

@@ -37,15 +37,21 @@ jakość a koszt i czas, model lokalny a komercyjny, wpływ parametrów wyszukiw
 | `python -m rag.cli evaluate --experiment E1/E2/E3 [--limit N]` | eksperymenty, tabele CSV i wykresy |
 | `python -m eval.check_questions` | kontrola zbioru pytań referencyjnych |
 
-Przykład (pytanie z dokumentu HTML, odmowa dla pytania spoza korpusu):
+Przykłady (rzeczywiste odpowiedzi z eksperymentu E2: hybryda, chunk 512, k=5, qwen2.5:7b):
 
 ```
-> python -m rag.cli ask "Ile kosztuje parking dla studentów na kampusie?"
+> python -m rag.cli ask "W jakim terminie i gdzie składa się wniosek o egzamin komisyjny?"
+Student powinien złożyć wniosek o egzamin komisyjny w dziekanacie w ciągu 7 dni od daty
+ogłoszenia wyniku egzaminu poprawkowego lub odmowy udzielenia zaliczenia [1].
+
+Źródła:
+  [1] Regulamin Studiów na Uniwersytecie Rzeszowskim (od 01.10.2026), s. 24 - https://www.ur.edu.pl/...
+[ollama:qwen2.5:7b | hybrid, k=5, chunk=512 | 17.9 s | tokeny: 3991 wej. / 56 wyj.]
+
+> python -m rag.cli ask "Ile kosztuje miejsce parkingowe dla studenta na kampusie?"
 Dokumenty nie zawierają odpowiedzi na to pytanie.
-[ollama:qwen2.5:7b | hybrid, k=5, chunk=256 | 4.8 s | tokeny: 1836 wej. / 16 wyj.]
+[ollama:qwen2.5:7b | hybrid, k=5, chunk=512 | 10.9 s | tokeny: 3523 wej. / 16 wyj.]
 ```
-
-[UZUPEŁNIĆ: przykład poprawnej odpowiedzi z cytowaniem z wyników E3]
 
 Zrealizowano wszystkie funkcje ze specyfikacji Etapu 2. **Zmiany zakresu** względem specyfikacji:
 - **dodano obsługę DOCX** - trzy kluczowe dokumenty (Regulamin świadczeń, zasady stypendium
@@ -86,8 +92,9 @@ rag/retriever.py   keyword / semantic / hybrid (RRF)
 rag/generator.py   prompt, wywołanie LLM, cytowania, wykrywanie odmowy
 rag/llm/           OllamaClient, ApiClient (Gemini), wspólny interfejs LLMClient
 rag/cli.py         wiersz poleceń
-eval/              metryki, eksperymenty E1-E3, wykresy, kontrola pytań
-tests/             60 testów jednostkowych (pytest), bez sieci i bez pobierania modeli
+eval/              metryki, eksperymenty E1-E4, wykresy, kontrola pytań
+scripts/           dokumentacja Markdown -> PDF, paczka .zip
+tests/             61 testów jednostkowych (pytest), bez sieci i bez pobierania modeli
 ```
 
 [UZUPEŁNIĆ: diagram architektury z Etapu 2]
@@ -103,7 +110,7 @@ tests/             60 testów jednostkowych (pytest), bez sieci i bez pobierania
 | Wyszukiwanie słownikowe | rank-bm25 (BM25 Okapi) |
 | Model lokalny | Ollama, qwen2.5:7b (Q4_K_M) |
 | Model komercyjny | google-genai, Gemini 3.8 Flash (darmowy tier) |
-| Pozostałe | PyYAML, requests, matplotlib, pytest, Git |
+| Pozostałe | PyYAML, requests, matplotlib, reportlab (PDF dokumentacji), pytest, Git |
 
 Sprzęt: Intel i5-10500H, 24 GB RAM, RTX 3050 4 GB. Model 7B nie mieści się w całości w 4 GB
 VRAM, więc Ollama dzieli go między CPU i GPU (ok. 55/45); generacja ok. 9 tokenów/s.
@@ -185,7 +192,7 @@ python -m rag.cli ask "Ile razy można wziąć urlop krótkoterminowy?" --method
 Model komercyjny: darmowy klucz z https://aistudio.google.com/apikey w zmiennej
 `GEMINI_API_KEY` lub w pliku `.env` (wzór: `.env.example`), potem `--llm api`.
 
-Testy: `pytest` (60 testów, bez sieci i bez pobierania modeli).
+Testy: `pytest` (61 testów, bez sieci i bez pobierania modeli).
 
 ## 7. Wyniki eksperymentów
 

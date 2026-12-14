@@ -8,6 +8,6 @@ numpy
 requests>=2.31
 google-genai>=1.0
 pyyaml>=6.0
-pandas>=2.2
 matplotlib>=3.8
 pytest>=8.0
+reportlab>=4.0         # tylko scripts/md_to_pdf.py (dokumentacja PDF)
