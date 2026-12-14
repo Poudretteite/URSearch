@@ -1,19 +1,249 @@
-# Zbiór pytań referencyjnych (~30): ~20 single, ~5 multi, ~5 unanswerable.
+# Zbiór pytań referencyjnych: 20 single, 5 multi, 5 unanswerable.
 # Dowód zapisujemy jako cytat, nie id chunka - działa dla każdego rozmiaru chunka.
+# Chunk jest trafny, gdy pochodzi z dokumentu doc_id i zawiera >= 50% słów cytatu
+# (eval/metrics.py). page: numer strony PDF; dla HTML i DOCX zawsze 1.
+# key_facts: fakty, które musi zawierać poprawna odpowiedź; warianty rozdzielone "|".
+# Pytania celowo mieszają język urzędowy i potoczny ("akademik", "urlop dziekański").
 questions:
+  # --- single: odpowiedź w jednym fragmencie ------------------------------
   - id: q01
-    question: "Do kiedy trzeba złożyć wniosek o stypendium rektora?"
-    type: single              # single / multi / unanswerable
-    expected_answer: "TODO"
-    key_facts:
-      - "TODO"
+    question: "Kiedy jest podstawowa sesja egzaminacyjna w semestrze zimowym 2026/2027?"
+    type: single
+    expected_answer: "Od 25.01.2027 do 7.02.2027 (dla ostatniego semestru studiów inżynierskich 4.01-17.01.2027)."
+    key_facts: ["25.01.2027|25 stycznia", "7.02.2027|7 lutego"]
     evidence:
-      - doc_id: regulamin_swiadczen
-        page: 0
-        quote: "TODO krótki cytat ze źródła"
+      - {doc_id: organizacja_roku, page: 1, quote: "sesja egzaminacyjna podstawowa | 25.01.2027 r. – 7.02.2027 r."}
+
+  - id: q02
+    question: "Do kiedy trzeba złożyć wniosek o stypendium socjalne na semestr zimowy?"
+    type: single
+    expected_answer: "Do 15 lipca (studenci II roku i wyższych), do 5 października (studenci przyjęci na I rok)."
+    key_facts: ["15 lipca", "5 października"]
+    evidence:
+      - {doc_id: stypendium_socjalne, page: 1, quote: "do 15 lipca dla studentów II roku studiów i wyższych roczników, do 5 października dla studentów przyjętych na I rok studiów"}
+
+  - id: q03
+    question: "Ile wynosi stypendium socjalne w roku akademickim 2026/2027?"
+    type: single
+    expected_answer: "1400 zł miesięcznie (w zwiększonej wysokości 1600 zł)."
+    key_facts: ["1400 zł"]
+    evidence:
+      - {doc_id: wysokosc_swiadczen, page: 1, quote: "Stypendium socjalne – 1400 zł, Stypendium socjalne w zwiększonej wysokości – 1600 zł"}
+
+  - id: q04
+    question: "Jaki jest maksymalny dochód na osobę w rodzinie, żeby dostać stypendium socjalne w 2026/2027?"
+    type: single
+    expected_answer: "2099,70 zł netto miesięcznie na osobę w rodzinie studenta."
+    key_facts: ["2099,70 zł|2099,70"]
+    evidence:
+      - {doc_id: wysokosc_swiadczen, page: 1, quote: "wynosi: 2099,70 zł netto miesięcznie na osobę w rodzinie studenta"}
+
+  - id: q05
+    question: "Na jak długo i z jakiego powodu można dostać krótki urlop dziekański w trakcie semestru?"
+    type: single
+    expected_answer: "Urlop krótkoterminowy - w związku z chorobą lub zdarzeniem losowym, na okres nie dłuższy niż jeden miesiąc."
+    key_facts: ["jeden miesiąc|1 miesiąc|miesiąc", "chorobą|choroby|choroba", "zdarzeniem losowym|zdarzenia losowego|zdarzenie losowe"]
+    evidence:
+      - {doc_id: regulamin_studiow, page: 28, quote: "w związku z chorobą lub zdarzeniem losowym w trakcie trwania zajęć dydaktycznych, na okres nie dłuższy niż jeden miesiąc"}
+
+  - id: q06
+    question: "Ile razy w czasie studiów można złożyć wniosek o urlop krótkoterminowy?"
+    type: single
+    expected_answer: "Nie więcej niż trzy razy w trakcie studiów."
+    key_facts: ["trzy razy|3 razy|trzykrotnie"]
+    evidence:
+      - {doc_id: regulamin_studiow, page: 28, quote: "Wniosek o urlop krótkoterminowy student może złożyć nie więcej niż trzy razy w trakcie studiów."}
+
+  - id: q07
+    question: "Na ile semestrów można dostać urlop długoterminowy na studiach pierwszego stopnia?"
+    type: single
+    expected_answer: "Łącznie nie dłużej niż dwa semestry (na jednolitych magisterskich - cztery)."
+    key_facts: ["dwa semestry|2 semestry"]
+    evidence:
+      - {doc_id: regulamin_studiow, page: 27, quote: "trwającego nie dłużej niż łącznie: 1) dwa semestry na studiach pierwszego stopnia lub drugiego stopnia"}
+
+  - id: q08
+    question: "Czy mogę podejść do egzaminu poprawkowego, żeby poprawić ocenę dostateczną na wyższą?"
+    type: single
+    expected_answer: "Nie - egzamin poprawkowy w celu poprawienia oceny pozytywnej jest niedopuszczalny."
+    key_facts: ["niedopuszczalny|niedopuszczalne|nie można|nie jest możliwe|nie możesz"]
+    evidence:
+      - {doc_id: regulamin_studiow, page: 19, quote: "Egzamin poprawkowy w celu poprawienia oceny pozytywnej jest niedopuszczalny."}
+
+  - id: q09
+    question: "W jakim terminie i gdzie składa się wniosek o egzamin komisyjny?"
+    type: single
+    expected_answer: "W dziekanacie, w ciągu 7 dni od ogłoszenia wyniku egzaminu poprawkowego lub odmowy zaliczenia."
+    key_facts: ["7 dni|siedmiu dni", "dziekanacie|dziekanat"]
+    evidence:
+      - {doc_id: regulamin_studiow, page: 25, quote: "student powinien złożyć w dziekanacie w ciągu 7 dni od daty ogłoszenia wyniku egzaminu poprawkowego lub odmowy udzielenia zaliczenia"}
+
+  - id: q10
+    question: "Ile mam czasu na usprawiedliwienie nieobecności na zajęciach?"
+    type: single
+    expected_answer: "Do 3 dni po ustąpieniu przyczyny nieobecności, nie później niż na najbliższych zajęciach."
+    key_facts: ["3 dni|trzech dni", "najbliższych zajęciach|najbliższe zajęcia"]
+    evidence:
+      - {doc_id: regulamin_studiow, page: 18, quote: "do 3 dni po ustąpieniu przyczyny nieobecności, nie później jednak niż na najbliższych zajęciach"}
+
+  - id: q11
+    question: "W jakich przypadkach dziekan obowiązkowo skreśla studenta z listy studentów?"
+    type: single
+    expected_answer: "Niepodjęcie studiów, pisemna rezygnacja, niezłożenie w terminie pracy lub egzaminu dyplomowego, kara dyscyplinarna wydalenia z uczelni."
+    key_facts: ["niepodjęcia|niepodjęcie", "rezygnacji|rezygnacja", "pracy dyplomowej|praca dyplomowa", "wydalenia|wydalenie"]
+    evidence:
+      - {doc_id: regulamin_studiow, page: 27, quote: "1) niepodjęcia studiów; 2) pisemnej rezygnacji ze studiów; 3) niezłożenia w terminie pracy dyplomowej lub egzaminu dyplomowego; 4) ukarania karą dyscyplinarną wydalenia z uczelni"}
+
+  - id: q12
+    question: "Ile godzin wychowania fizycznego jest w semestrze i przez ile semestrów?"
+    type: single
+    expected_answer: "30 godzin w semestrze, przez dwa semestry (chyba że standardy kształcenia stanowią inaczej)."
+    key_facts: ["30 godzin", "dwa semestry|2 semestry"]
+    evidence:
+      - {doc_id: wychowanie_fizyczne, page: 1, quote: "realizowane są w wymiarze 30 godzin w semestrze, przez dwa semestry"}
+
+  - id: q13
+    question: "Czy mogę korzystać z ChatGPT przy pisaniu prac na studiach i co muszę wtedy zrobić?"
+    type: single
+    expected_answer: "Tak, UR jest otwarty na narzędzia SI; trzeba oznaczyć fragment, w którym SI posłużyła za wsparcie, podać wersję narzędzia i prompt oraz przestrzegać wytycznych prowadzącego."
+    key_facts: ["oznaczenia|oznaczyć|oznaczać|oznaczenie", "wersji|wersję|wersja", "prompt"]
+    evidence:
+      - {doc_id: sztuczna_inteligencja, page: 2, quote: "dokładnego oznaczenia fragmentu, w którym narzędzie SI posłużyło za wsparcie wraz ze wskazaniem wersji narzędzia oraz podpowiedzi"}
+
+  - id: q14
+    question: "Ile kosztuje godzina powtarzanych zajęć na informatyce pierwszego stopnia (studia stacjonarne)?"
+    type: single
+    expected_answer: "30,16 zł za 1 godzinę dydaktyczną (dla obywateli Polski)."
+    key_facts: ["30,16 zł|30,16"]
+    evidence:
+      - {doc_id: oplaty_powtarzanie, page: 3, quote: "Informatyka | I stopień inż. | 7 | 30,16 zł | 7,13 €"}
+
+  - id: q15
+    question: "Do kiedy trzeba zapłacić za studia, jeśli płacę w dwóch ratach?"
+    type: single
+    expected_answer: "I rata do 25 października (semestr zimowy), II rata do 15 marca (semestr letni)."
+    key_facts: ["25 października", "15 marca"]
+    evidence:
+      - {doc_id: zasady_oplat, page: 4, quote: "I rata: płatna do 25 października za semestr zimowy, - II rata: płatna do 15 marca za semestr letni"}
+
+  - id: q16
+    question: "Do którego dnia miesiąca trzeba płacić za akademik?"
+    type: single
+    expected_answer: "Do 15 dnia każdego miesiąca, począwszy od pierwszego miesiąca zakwaterowania."
+    key_facts: ["15 dnia|15."]
+    evidence:
+      - {doc_id: regulamin_ds, page: 5, quote: "do 15 dnia każdego miesiąca (począwszy od pierwszego miesiąca zakwaterowania)"}
+
+  - id: q17
+    question: "W jakim terminie trzeba złożyć wniosek o zapomogę?"
+    type: single
+    expected_answer: "Niezwłocznie, nie później niż w terminie 4 miesięcy od daty zdarzenia uzasadniającego jej przyznanie."
+    key_facts: ["4 miesięcy|czterech miesięcy"]
+    evidence:
+      - {doc_id: zapomoga, page: 1, quote: "nie później niż w terminie 4 miesięcy od daty zdarzenia uzasadniającego jej przyznanie"}
+
+  - id: q18
+    question: "Jaki procent studentów kierunku może dostać stypendium rektora?"
+    type: single
+    expected_answer: "Nie więcej niż 10% studentów danego kierunku (przy mniej niż 10 studentach - 1 student)."
+    key_facts: ["10%|10 %|10 procent|dziesięć procent"]
+    evidence:
+      - {doc_id: stypendium_rektora_info, page: 1, quote: "może otrzymać nie więcej niż 10% studentów danego kierunku studiów"}
+
+  - id: q19
+    question: "Ile punktów ECTS ma przedmiot ogólnouczelniany i jak się go zalicza?"
+    type: single
+    expected_answer: "2 punkty ECTS; kończy się zaliczeniem bez oceny."
+    key_facts: ["2 pkt|2 punkty|2 ects|dwa punkty", "bez oceny"]
+    evidence:
+      - {doc_id: przedmioty_ogolnouczelniane, page: 1, quote: "Każdemu przedmiotowi przypisuje się 2 pkt. ECTS."}
+      - {doc_id: przedmioty_ogolnouczelniane, page: 1, quote: "Przedmiot ogólnouczelniany kończy się zaliczeniem bez oceny."}
+
+  - id: q20
+    question: "Czy praktyki zawodowe mogą zostać zaliczone na podstawie pracy zarobkowej?"
+    type: single
+    expected_answer: "Tak, na podstawie dokumentu potwierdzającego pracę zarobkową, wolontariat, staż lub praktykę, jeśli ich charakter spełnia wymagania programu praktyki."
+    key_facts: ["pracy zarobkowej|praca zarobkowa|pracę zarobkową", "wymagania|wymagań"]
+    evidence:
+      - {doc_id: praktyki, page: 1, quote: "Dokumentu potwierdzającego wykonywanie pracy zarobkowej lub wolontariatu, stażu lub praktyki w tym również za granicą, jeśli jej charakter spełnia wymagania"}
+
+  # --- multi: odpowiedź wymaga kilku fragmentów (często z różnych dokumentów)
+  - id: q21
+    question: "Ile wynosi stypendium socjalne i do kiedy student drugiego roku musi złożyć wniosek na semestr zimowy?"
+    type: multi
+    expected_answer: "1400 zł miesięcznie; wniosek do 15 lipca."
+    key_facts: ["1400 zł", "15 lipca"]
+    evidence:
+      - {doc_id: wysokosc_swiadczen, page: 1, quote: "Stypendium socjalne – 1400 zł"}
+      - {doc_id: stypendium_socjalne, page: 1, quote: "do 15 lipca dla studentów II roku studiów i wyższych roczników"}
+
+  - id: q22
+    question: "Dostałem miejsce w akademiku - ile wynosi kaucja i w jakim terminie trzeba ją wpłacić?"
+    type: multi
+    expected_answer: "Kaucja jest równa jednomiesięcznej opłacie za miejsce; trzeba ją wpłacić w ciągu 7 dni od otrzymania informacji o przyznaniu miejsca."
+    key_facts: ["jednomiesięcznej|miesięcznej|jednego miesiąca", "7 dni|siedmiu dni"]
+    evidence:
+      - {doc_id: miejsca_w_ds, page: 1, quote: "Kaucja jest równa wysokości jednomiesięcznej opłaty za przyznane miejsce w domu studenta."}
+      - {doc_id: regulamin_ds, page: 4, quote: "dokonania opłaty kaucji w ciągu 7 dni od daty otrzymania informacji o przyznaniu miejsca w DS."}
+
+  - id: q23
+    question: "Kiedy jest letnia poprawkowa sesja egzaminacyjna 2026/2027 i do kiedy najpóźniej mogą się odbyć egzaminy komisyjne w semestrze letnim?"
+    type: multi
+    expected_answer: "Sesja poprawkowa letnia 1.09-14.09.2027; egzaminy komisyjne do 30 września."
+    key_facts: ["1.09.2027|1 września", "14.09.2027|14 września", "30 września"]
+    evidence:
+      - {doc_id: organizacja_roku, page: 2, quote: "sesja egzaminacyjna poprawkowa semestru letniego | 1.09.2027 r. – 14.09.2027 r."}
+      - {doc_id: regulamin_studiow, page: 25, quote: "Egzaminy komisyjne odbywają się w terminach: 1) do 31 marca w semestrze zimowym; 2) do 30 września w semestrze letnim."}
+
+  - id: q24
+    question: "Czy student na urlopie krótkoterminowym może pobierać stypendium socjalne i na jak długo udziela się takiego urlopu?"
+    type: multi
+    expected_answer: "Tak, stypendium socjalne przysługuje też studentom na urlopie krótko- lub długoterminowym; urlop krótkoterminowy trwa nie dłużej niż jeden miesiąc."
+    key_facts: ["urlop krótko|urlopie krótko|urlopu krótko", "jeden miesiąc|1 miesiąc|miesiąc"]
+    evidence:
+      - {doc_id: stypendium_socjalne, page: 1, quote: "studentom, którzy uzyskali zgodę na urlop krótko lub długoterminowy"}
+      - {doc_id: regulamin_studiow, page: 28, quote: "na okres nie dłuższy niż jeden miesiąc"}
+
+  - id: q25
+    question: "Na czym polega wpis warunkowy i czy z wpisem warunkowym można dostać stypendium rektora?"
+    type: multi
+    expected_answer: "Wpis warunkowy to wpis na kolejny semestr/rok z obowiązkiem powtórzenia niezaliczonego przedmiotu; stypendium rektora nie przysługuje studentowi wpisanemu warunkowo."
+    key_facts: ["nie przysługuje|nie można|nie może|nie", "powtórzenia|powtórzyć|powtarzania"]
+    evidence:
+      - {doc_id: regulamin_studiow, page: 4, quote: "wpis warunkowy – wpisanie studenta na kolejny wyższy semestr/rok studiów z jednoczesnym obowiązkiem powtórzenia niezaliczonych zajęć"}
+      - {doc_id: stypendium_rektora_info, page: 1, quote: "jest wpisany warunkowo na kolejny rok studiów – w roku akademickim, na który stypendium ma być przyznane"}
+
+  # --- unanswerable: korpus nie zawiera odpowiedzi; oczekiwana odmowa ------
+  - id: q26
+    question: "Ile kosztuje miejsce parkingowe dla studenta na kampusie?"
+    type: unanswerable
+    expected_answer: null
+    key_facts: []
+    evidence: []
+
+  - id: q27
+    question: "W jakich godzinach jest otwarta Biblioteka Uniwersytecka?"
+    type: unanswerable
+    expected_answer: null
+    key_facts: []
+    evidence: []
+
+  - id: q28
+    question: "Ile kosztuje wyrobienie elektronicznej legitymacji studenckiej?"
+    type: unanswerable           # regulamin wspomina o opłacie, ale nie podaje kwoty
+    expected_answer: null
+    key_facts: []
+    evidence: []
+
+  - id: q29
+    question: "Ile wynosi stypendium ministra za wybitne osiągnięcia?"
+    type: unanswerable           # bliskie tematycznie stypendium rektora - pokusa halucynacji
+    expected_answer: null
+    key_facts: []
+    evidence: []
 
   - id: q30
-    question: "Ile kosztuje miejsce parkingowe dla studenta?"
+    question: "Jak zapisać się na wymianę Erasmus+ i jakie jest stypendium wyjazdowe?"
     type: unanswerable
     expected_answer: null
     key_facts: []
