@@ -48,6 +48,7 @@ python -m eval.check_questions                   # kontrola zbioru pytań przed 
 python -m rag.cli evaluate --experiment E1       # ~30-45 min na modelu lokalnym
 python -m rag.cli evaluate --experiment E2
 python -m rag.cli evaluate --experiment E3       # wymaga GEMINI_API_KEY
+python -m rag.cli evaluate --experiment E4       # po ręcznej ocenie E3_answers.csv
 python -m rag.cli evaluate --experiment E1 --limit 2   # szybka próba na 2 pytaniach
 ```
 
@@ -55,7 +56,11 @@ Odpowiedzi zapisują się po każdym pytaniu w `results/answers.csv`, więc prze
 eksperyment wznawia się od miejsca przerwania, a ponowne uruchomienie tylko przelicza
 metryki i wykresy. Wyniki: `results/E*_summary.csv`, wykresy `results/E1.png`, `E2.png`,
 odpowiedzi do oceny ręcznej `results/E3_answers.csv` (kolumny score, citation_ok,
-error_cause, notes - zachowywane przy ponownym uruchomieniu).
+error_cause, notes - zachowywane przy ponownym uruchomieniu). Wartości: score =
+correct / partial / incorrect, citation_ok = yes / no (puste przy odmowie), error_cause
+(dla partial/incorrect) = retrieval / generation / missing_refusal / wrong_refusal /
+extraction. E4 liczy z nich `results/E4_summary.csv` i `E4_agreement.csv` (średnie pokrycie
+kluczowych faktów dla każdej oceny ręcznej).
 
 Pierwsze `build-index` pobiera model embeddingów `intfloat/multilingual-e5-base`
 (ok. 1,1 GB) z Hugging Face do lokalnej pamięci podręcznej. Indeks każdego rozmiaru
@@ -65,6 +70,6 @@ to katalog `indexes/chunk_<rozmiar>/` z plikami `faiss.index`, `bm25.pkl`,
 ## Struktura
 
 - `rag/` - loader, chunker, indexer, retriever (keyword/semantic/hybrid RRF), generator, klienci LLM, CLI
-- `eval/` - metryki, eksperymenty E1-E3, wykresy
+- `eval/` - metryki, eksperymenty E1-E4, wykresy
 - `data/questions.yaml` - zbiór pytań referencyjnych
 - `indexes/`, `results/` - pliki generowane

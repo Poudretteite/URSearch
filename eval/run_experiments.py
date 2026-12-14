@@ -3,7 +3,7 @@
 E1: chunk_size x k, semantic, model lokalny  -> recall@k, MRR, key-fact coverage, refusal
 E2: najlepszy chunk_size, keyword/semantic/hybrid -> te same metryki, też per typ pytania
 E3: najlepsza konfiguracja, model lokalny vs API -> CSV z pustymi kolumnami do oceny ręcznej
-E4 (analiza błędów) robisz ręcznie na pliku z E3 (kolumna error_cause).
+E4: analiza błędów na ręcznie ocenionym pliku z E3 (run_e4 liczy podsumowanie).
 
 Wszystkie odpowiedzi trafiają do jednej pamięci podręcznej results/answers.csv
 (klucz: model + konfiguracja + pytanie), zapisywanej po każdym pytaniu:
@@ -330,6 +330,65 @@ def chunks_label(retrieved: list[Chunk], n: int, doc_meta: dict) -> str:
     return source_label(doc_meta, c.doc_id, c.page)
 
 
+SCORES = ["correct", "partial", "incorrect"]
+ERROR_CAUSES = ["retrieval", "generation", "missing_refusal", "wrong_refusal", "extraction"]
+
+
+def run_e4(cfg: dict) -> None:
+    """Analiza błędów na ręcznie ocenionym E3_answers.csv (bez generowania).
+
+    Wypełnij w E3_answers.csv: score (correct/partial/incorrect), citation_ok (yes/no,
+    puste gdy brak cytowań lub odmowa), error_cause dla partial/incorrect
+    (retrieval/generation/missing_refusal/wrong_refusal/extraction).
+    """
+    results = Path(cfg["results_dir"])
+    rows = read_csv(results / "E3_answers.csv")
+    problems = []
+    for r in rows:
+        tag = f"{r['model']} {r['question_id']}"
+        if r["score"] not in SCORES:
+            problems.append(f"{tag}: score={r['score']!r}")
+        elif r["score"] != "correct" and r["error_cause"] not in ERROR_CAUSES:
+            problems.append(f"{tag}: brak/zła error_cause={r['error_cause']!r}")
+        if r["citation_ok"] not in ("yes", "no", ""):
+            problems.append(f"{tag}: citation_ok={r['citation_ok']!r}")
+    if problems:
+        print(f"Niekompletna ocena ręczna ({len(problems)}):")
+        for msg in problems[:20]:
+            print("  " + msg)
+        raise SystemExit(1)
+
+    summary, agreement = [], []
+    for model in dict.fromkeys(r["model"] for r in rows):
+        mine = [r for r in rows if r["model"] == model]
+        n = len(mine)
+        row: dict[str, Any] = {"model": model, "n": n}
+        for sc in SCORES:
+            c = sum(r["score"] == sc for r in mine)
+            row[sc] = c
+            row[f"{sc}_pct"] = round(100 * c / n, 1)
+        cit = [r["citation_ok"] == "yes" for r in mine if r["citation_ok"]]
+        row["citations_checked"] = len(cit)
+        row["citation_ok_pct"] = round(100 * rate(cit), 1) if cit else None
+        for cause in ERROR_CAUSES:
+            row[f"cause_{cause}"] = sum(r["error_cause"] == cause for r in mine if r["score"] != "correct")
+        for qtype in QUESTION_TYPES:
+            part = [r for r in mine if r["type"] == qtype]
+            row[f"correct_pct_{qtype}"] = round(100 * rate([r["score"] == "correct" for r in part]), 1) if part else None
+        summary.append(row)
+        # zgodność metryki automatycznej z oceną ręczną (pytania z odpowiedzią)
+        for sc in SCORES:
+            kf = [float(r["key_fact_coverage"]) for r in mine
+                  if r["score"] == sc and r["key_fact_coverage"] != ""]
+            agreement.append({"model": model, "score": sc, "n": len(kf),
+                              "mean_key_fact_coverage": round(mean(kf), 3) if kf else None})
+    write_csv(results / "E4_summary.csv", summary)
+    write_csv(results / "E4_agreement.csv", agreement)
+
+
 def run_experiment(cfg: dict, name: str, limit: int | None = None) -> None:
+    if name == "E4":
+        run_e4(cfg)
+        return
     runner = Runner(cfg, limit)
     {"E1": run_e1, "E2": run_e2, "E3": run_e3}[name](runner)

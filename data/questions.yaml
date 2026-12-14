@@ -4,6 +4,8 @@
 # (eval/metrics.py). page: numer strony PDF; dla HTML i DOCX zawsze 1.
 # key_facts: fakty, które musi zawierać poprawna odpowiedź; warianty rozdzielone "|".
 # Pytania celowo mieszają język urzędowy i potoczny ("akademik", "urlop dziekański").
+# Poprawka po E1 (14.12): key_facts q24 i q25 - warianty nie mogły pasować jako całe słowa
+# ("urlopie krótko") albo pasowały do wszystkiego ("nie"); odpowiedzi nie były generowane ponownie.
 questions:
   # --- single: odpowiedź w jednym fragmencie ------------------------------
   - id: q01
@@ -199,7 +201,7 @@ questions:
     question: "Czy student na urlopie krótkoterminowym może pobierać stypendium socjalne i na jak długo udziela się takiego urlopu?"
     type: multi
     expected_answer: "Tak, stypendium socjalne przysługuje też studentom na urlopie krótko- lub długoterminowym; urlop krótkoterminowy trwa nie dłużej niż jeden miesiąc."
-    key_facts: ["urlop krótko|urlopie krótko|urlopu krótko", "jeden miesiąc|1 miesiąc|miesiąc"]
+    key_facts: ["tak", "jeden miesiąc|1 miesiąc|miesiąc|miesiąca"]
     evidence:
       - {doc_id: stypendium_socjalne, page: 1, quote: "studentom, którzy uzyskali zgodę na urlop krótko lub długoterminowy"}
       - {doc_id: regulamin_studiow, page: 28, quote: "na okres nie dłuższy niż jeden miesiąc"}
@@ -208,7 +210,7 @@ questions:
     question: "Na czym polega wpis warunkowy i czy z wpisem warunkowym można dostać stypendium rektora?"
     type: multi
     expected_answer: "Wpis warunkowy to wpis na kolejny semestr/rok z obowiązkiem powtórzenia niezaliczonego przedmiotu; stypendium rektora nie przysługuje studentowi wpisanemu warunkowo."
-    key_facts: ["nie przysługuje|nie można|nie może|nie", "powtórzenia|powtórzyć|powtarzania"]
+    key_facts: ["nie przysługuje|nie można|nie może|nie otrzyma|nie dostanie", "powtórzenia|powtórzyć|powtarzania|powtórzenie"]
     evidence:
       - {doc_id: regulamin_studiow, page: 4, quote: "wpis warunkowy – wpisanie studenta na kolejny wyższy semestr/rok studiów z jednoczesnym obowiązkiem powtórzenia niezaliczonych zajęć"}
       - {doc_id: stypendium_rektora_info, page: 1, quote: "jest wpisany warunkowo na kolejny rok studiów – w roku akademickim, na który stypendium ma być przyznane"}

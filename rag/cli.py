@@ -127,7 +127,7 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("--show-chunks", action="store_true", help="pokaż znalezione fragmenty")
 
     e = sub.add_parser("evaluate", help="uruchom eksperyment")
-    e.add_argument("--experiment", choices=["E1", "E2", "E3"], required=True)
+    e.add_argument("--experiment", choices=["E1", "E2", "E3", "E4"], required=True)
     e.add_argument("--limit", type=int, help="tylko pierwsze N pytań (próba)")
 
     args = p.parse_args(argv)
@@ -135,14 +135,18 @@ def main(argv: list[str] | None = None) -> None:
     overrides = {k: getattr(args, k, None) for k in ("chunk_size", "method", "k", "llm")}
     cfg = load_config(args.config, **overrides)
 
-    if args.command == "download":
-        cmd_download(cfg, args.force)
-    elif args.command == "build-index":
-        cmd_build_index(cfg, args.all_sizes)
-    elif args.command == "ask":
-        cmd_ask(cfg, args.question, args.show_chunks)
-    elif args.command == "evaluate":
-        cmd_evaluate(cfg, args.experiment, args.limit)
+    from .llm.api_client import DailyQuotaExceeded
+    try:
+        if args.command == "download":
+            cmd_download(cfg, args.force)
+        elif args.command == "build-index":
+            cmd_build_index(cfg, args.all_sizes)
+        elif args.command == "ask":
+            cmd_ask(cfg, args.question, args.show_chunks)
+        elif args.command == "evaluate":
+            cmd_evaluate(cfg, args.experiment, args.limit)
+    except DailyQuotaExceeded as e:
+        sys.exit(f"Błąd: {e}")
 
 
 if __name__ == "__main__":

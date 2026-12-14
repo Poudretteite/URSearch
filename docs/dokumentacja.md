@@ -199,6 +199,10 @@ dokumentów i mieszają język urzędowy z potocznym. Każde pytanie z odpowiedz
 (dokument, strona) i listę kluczowych faktów; kontrola automatyczna potwierdziła, że każdy
 cytat występuje na podanej stronie i w indeksie każdego rozmiaru.
 
+Po E1 poprawiono kluczowe fakty dwóch pytań (q24, q25): jeden wariant nie mógł pasować jako całe
+słowo („urlopie krótko”), drugi pasował do niemal każdej odpowiedzi („nie”). Odpowiedzi modelu
+nie były generowane ponownie - metryki przeliczono z zapisanych odpowiedzi.
+
 ### 7.2 Metryki
 
 - **recall@k** - odsetek pytań z odpowiedzią, dla których trafny chunk jest w top k,
@@ -211,11 +215,56 @@ cytat występuje na podanej stronie i w indeksie każdego rozmiaru.
 
 ### 7.3 E1: rozmiar chunka i k
 
-[UZUPEŁNIĆ: tabela z results/E1_summary.csv, wykres results/E1.png, wnioski]
+Wyszukiwanie semantyczne, model lokalny qwen2.5:7b, 30 pytań na konfigurację (180 odpowiedzi).
+Recall, MRR i pokrycie faktów liczone na 25 pytaniach z odpowiedzią, poprawne odmowy na 5 bez odpowiedzi.
+
+| Chunk | k | Recall@k | MRR | Pokrycie dowodów (multi) | Pokrycie faktów | Fałszywe odmowy | Poprawne odmowy | Tokeny wejścia (śr.) | Czas: średnia / mediana |
+|---|---|---|---|---|---|---|---|---|---|
+| 128 | 3 | 0.76 (19/25) | 0.70 | 0.40 | 0.55 | 16% (4/25) | 100% (5/5) | 781 | 12.6 s / 11.3 s |
+| 128 | 5 | 0.80 (20/25) | 0.71 | 0.50 | 0.61 | 12% (3/25) | 100% | 1149 | 13.3 s / 12.4 s |
+| 256 | 3 | 0.76 (19/25) | 0.67 | 0.40 | 0.57 | 24% (6/25) | 100% | 1301 | 11.7 s / 9.9 s |
+| 256 | 5 | 0.84 (21/25) | 0.69 | 0.40 | 0.69 | 8% (2/25) | 100% | 2010 | 18.0 s / 12.1 s |
+| 512 | 3 | 0.92 (23/25) | 0.81 | 0.70 | 0.68 | 16% (4/25) | 100% | 2271 | 18.5 s / 12.2 s |
+| **512** | **5** | **0.92 (23/25)** | **0.81** | **0.70** | **0.71** | 12% (3/25) | 100% | 3575 | 14.9 s / 14.4 s |
+
+![E1](../results/E1.png)
+
+**Wnioski.**
+- Większy chunk wyraźnie poprawia wyszukiwanie: recall rośnie z 0.76-0.84 do 0.92, a pokrycie
+  dowodów dla pytań multi z 0.40 do 0.70. Regulaminy mają długie paragrafy z wyliczeniami;
+  mały chunk rozcina odpowiedź, a pytanie i odpowiedź trafiają do różnych fragmentów.
+- Większe k pomaga głównie przy małych chunkach (128: 0.76 → 0.80, 256: 0.76 → 0.84);
+  przy 512 recall się nie zmienia, ale pokrycie faktów rośnie (0.68 → 0.71).
+- Ceną jest kontekst: konfiguracja 512/k=5 wysyła do modelu 4,6 razy więcej tokenów niż 128/k=3.
+  Czas rośnie umiarkowanie (mediana 11 → 14 s), bo przy modelu lokalnym dominuje generowanie
+  odpowiedzi, a nie przetwarzanie promptu; przy płatnym API różnica tokenów byłaby kosztem.
+- Model odmawia w 100% pytań bez odpowiedzi, ale też w 8-24% pytań z odpowiedzią (fałszywe odmowy).
+- Do E2 i E3 wybrano 512 tokenów i k=5 (najwyższe pokrycie faktów, przy remisie - recall).
+- Różnice rzędu 1 pytania (0.04 w recall) nie są istotne przy 25 pytaniach.
 
 ### 7.4 E2: metody wyszukiwania
 
-[UZUPEŁNIĆ: tabela z results/E2_summary.csv (ogółem i per typ pytania), wykres E2.png, wnioski]
+Chunk 512, k=5, model lokalny. Odpowiedzi dla metody semantycznej pochodzą z E1 (ta sama konfiguracja).
+
+| Metoda | Recall@5 | MRR | Pokrycie dowodów (multi) | Pokrycie faktów: wszystkie / single / multi | Fałszywe odmowy | Poprawne odmowy | Czas (śr.) |
+|---|---|---|---|---|---|---|---|
+| słownikowa (BM25) | 0.92 | 0.82 | 0.60 | 0.69 / 0.70 / 0.63 | 8% (2/25) | 100% | 19.8 s |
+| semantyczna (e5) | 0.92 | 0.81 | 0.70 | 0.71 / 0.75 / 0.53 | 12% (3/25) | 100% | 14.9 s |
+| **hybrydowa (RRF)** | **0.92** | 0.81 | **0.80** | **0.82 / 0.87 / 0.63** | 12% (3/25) | 100% | 18.8 s |
+
+![E2](../results/E2.png)
+
+**Wnioski.**
+- Identyczny recall@5 (0.92) jest zbiegiem okoliczności: każda metoda chybia przy innych pytaniach.
+  BM25 i hybryda nie znajdują q14 (stawka w tabeli opłat) i q15 (terminy rat), semantyczna - q14
+  i q16 (termin opłaty za akademik), które BM25 znajduje na 1. pozycji. Metody są komplementarne,
+  co uzasadnia ich łączenie.
+- Hybryda daje najwyższe pokrycie faktów (0.82 wobec 0.69-0.71) i najwyższe pokrycie dowodów
+  dla pytań multi (0.80) - łączenie rankingów dostarcza modelowi więcej różnych trafnych fragmentów.
+- BM25 przy chunkach 512 radzi sobie lepiej, niż sugerował podgląd na chunkach 128 (recall 0.64):
+  długi fragment zawiera więcej słów pytania, co częściowo kompensuje brak stemmingu.
+- Poprawne odmowy: 100% dla każdej metody.
+- Do E3 wybrano metodę hybrydową.
 
 ### 7.5 E3: model lokalny a komercyjny
 

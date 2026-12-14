@@ -2,8 +2,10 @@
 
 Darmowy tier ma limity zapytań (na minutę i na dzień), więc klient:
 - czeka min_interval_s między kolejnymi zapytaniami,
-- po błędzie 429 (limit) lub 5xx (przeciążenie) ponawia zapytanie z rosnącym odstępem
-  (max_retries razy).
+- po błędzie 429 (limit na minutę) lub 5xx (przeciążenie) ponawia zapytanie z rosnącym
+  odstępem (max_retries razy),
+- po wyczerpaniu limitu dziennego (20 zapytań/dobę dla gemini-3.8-flash) kończy od razu
+  wyjątkiem DailyQuotaExceeded, bo ponawianie tylko zużywałoby kolejne próby.
 Uwaga: na darmowym tierze Google może używać treści zapytań do ulepszania usług -
 tu to nie problem, bo dokumenty są publiczne.
 """
@@ -18,6 +20,15 @@ from .base import LLMClient
 
 RETRY_CODES = {429, 500, 503}
 MAX_BACKOFF_S = 60
+
+
+class DailyQuotaExceeded(RuntimeError):
+    """Dzienny limit darmowego tieru (np. 20 zapytań/dobę na model) - ponawianie nic nie da,
+    a każda próba też zużywa limit. Odpowiedzi już zapisane zostają w cache."""
+
+
+def _is_daily_quota(e) -> bool:
+    return e.code == 429 and "PerDay" in str(e)
 
 
 class ApiClient(LLMClient):
@@ -83,6 +94,11 @@ class ApiClient(LLMClient):
                 resp = self._call(prompt, system)
             except errors.APIError as e:
                 self._last_call = time.monotonic()
+                if _is_daily_quota(e):
+                    raise DailyQuotaExceeded(
+                        f"Wyczerpany dzienny limit darmowego tieru dla {self.model}. Limit odnawia "
+                        "się o północy czasu pacyficznego (ok. 9:00 w Polsce); uruchom ponownie "
+                        "później - zapisane odpowiedzi nie będą generowane drugi raz.") from e
                 if e.code not in RETRY_CODES or attempt == self.max_retries:
                     raise
                 self._sleep(min(MAX_BACKOFF_S, 10 * 2 ** attempt))

@@ -6,7 +6,7 @@ from google.genai import errors
 
 from rag.config import load_dotenv
 from rag.llm import make_client
-from rag.llm.api_client import ApiClient
+from rag.llm.api_client import ApiClient, DailyQuotaExceeded
 from rag.llm.ollama_client import OllamaClient
 from rag.models import LLMResponse
 
@@ -95,6 +95,23 @@ def test_api_does_not_retry_bad_request(monkeypatch):
     with pytest.raises(errors.ClientError):
         api.generate("P")
     assert len(calls) == 1
+
+
+def test_api_stops_at_once_on_daily_quota(monkeypatch):
+    calls = []
+
+    def daily(prompt, system=None):
+        calls.append(1)
+        raise errors.ClientError(429, {"error": {
+            "message": "Generate content requests per day limit exceeded on Free Tier.",
+            "status": "RESOURCE_EXHAUSTED",
+            "details": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}})
+
+    api = make_api([])
+    monkeypatch.setattr(api, "_call", daily)
+    with pytest.raises(DailyQuotaExceeded):
+        api.generate("P")
+    assert len(calls) == 1                               # bez ponawiania
 
 
 def test_api_waits_min_interval_between_calls(monkeypatch):

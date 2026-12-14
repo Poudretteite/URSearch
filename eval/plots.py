@@ -20,6 +20,7 @@ TEXT = "#191919"
 TEXT_SECONDARY = "#666666"
 GRID = "#e5e5e5"
 TYPE_LABELS = {"all": "wszystkie", "single": "single", "multi": "multi"}
+SHORT_METHOD = {"keyword": "BM25", "semantic": "e5", "hybrid": "RRF"}
 METHOD_LABELS = {"keyword": "słownikowa (BM25)", "semantic": "semantyczna (e5)",
                  "hybrid": "hybrydowa (RRF)"}
 
@@ -45,6 +46,16 @@ def _style(ax, title: str) -> None:
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(TEXT_SECONDARY)
     ax.tick_params(colors=TEXT_SECONDARY, labelsize=9, length=0)
+
+
+def _finish(fig, legend_ax, title: str) -> None:
+    """Tytuł i wspólna legenda nad panelami - legenda wewnątrz panelu nachodziła na
+    wartości słupków bliskie 1.0 i rozpychała układ."""
+    handles, labels = legend_ax.get_legend_handles_labels()
+    fig.suptitle(title, x=0.01, y=0.99, ha="left", fontsize=12, color=TEXT)
+    fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.01, 0.93),
+               ncol=len(labels), frameon=False, fontsize=9)
+    fig.tight_layout(rect=(0, 0, 1, 0.89))
 
 
 def _grouped_bars(ax, groups: list[str], series: list[tuple[str, list[float | None]]]) -> None:
@@ -79,11 +90,8 @@ def plot_e1(csv_path: str | Path, out_path: str | Path) -> None:
                       [(f"k = {k}", [_value(by.get((s, k)), metric) for s in sizes]) for k in ks])
         _style(ax, title)
     axes[0].set_ylabel("wartość (0-1)", color=TEXT_SECONDARY, fontsize=9)
-    axes[0].legend(frameon=False, fontsize=9, loc="upper left", ncol=len(ks))
     model = rows[0].get("model", "") if rows else ""
-    fig.suptitle(f"E1: rozmiar chunka i k (wyszukiwanie semantyczne, {model})",
-                 x=0.01, ha="left", fontsize=12, color=TEXT)
-    fig.tight_layout()
+    _finish(fig, axes[0], f"E1: rozmiar chunka i k (wyszukiwanie semantyczne, {model})")
     fig.savefig(out_path, dpi=200)
     plt.close(fig)
     print(f"Zapisano {out_path}")
@@ -112,14 +120,12 @@ def plot_e2(csv_path: str | Path, out_path: str | Path) -> None:
         ax.text(i, (v or 0) + 0.02, "b.d." if v is None else f"{v:.2f}",
                 ha="center", va="bottom", fontsize=8, color=TEXT)
     ax.set_xticks(range(len(methods)))
-    ax.set_xticklabels([m for m in methods], fontsize=8)
+    ax.set_xticklabels([SHORT_METHOD.get(m, m) for m in methods], fontsize=9)
     _style(ax, "Poprawne odmowy")
     axes[0].set_ylabel("wartość (0-1)", color=TEXT_SECONDARY, fontsize=9)
-    axes[0].legend(frameon=False, fontsize=9, loc="upper left", ncol=len(methods))
     first = rows[0] if rows else {}
-    fig.suptitle(f"E2: metody wyszukiwania (chunk {first.get('chunk_size')}, k = {first.get('k')}, "
-                 f"{first.get('model', '')})", x=0.01, ha="left", fontsize=12, color=TEXT)
-    fig.tight_layout()
+    _finish(fig, axes[0], f"E2: metody wyszukiwania (chunk {first.get('chunk_size')}, "
+                          f"k = {first.get('k')}, {first.get('model', '')})")
     fig.savefig(out_path, dpi=200)
     plt.close(fig)
     print(f"Zapisano {out_path}")

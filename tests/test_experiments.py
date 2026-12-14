@@ -107,8 +107,25 @@ def test_e1_e2_e3_end_to_end_keeps_manual_scores(setup, monkeypatch):
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+    # E4 odmawia liczenia, dopóki ocena ręczna jest niekompletna
+    with pytest.raises(SystemExit):
+        rx.run_e4(cfg)
+
     calls = llm.calls
     rx.run_e3(make_runner())                     # ponowne uruchomienie
     rows = list(csv.DictReader(open(path, encoding="utf-8")))
     assert rows[0]["score"] == "correct"          # ocena ręczna zachowana
     assert llm.calls == calls                     # wszystko z cache
+
+    # pełna ocena ręczna -> podsumowanie E4
+    for r in rows[1:]:
+        r["score"], r["error_cause"] = "incorrect", "generation"
+    rows[0]["citation_ok"] = "yes"
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    rx.run_e4(cfg)
+    e4 = list(csv.DictReader(open(tmp / "results" / "E4_summary.csv", encoding="utf-8")))
+    assert e4[0]["correct"] == "1" and e4[0]["incorrect"] == "2"
+    assert e4[0]["cause_generation"] == "2" and e4[0]["citation_ok_pct"] == "100.0"
