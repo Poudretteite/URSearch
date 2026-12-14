@@ -18,7 +18,7 @@ import csv
 import time
 from datetime import datetime
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 from typing import Any, Iterable
 
 from rag.config import index_path, load_yaml
@@ -201,6 +201,7 @@ def summarize(scored: list[tuple[ReferenceQuestion, dict[str, Any]]], k: int) ->
         "citation_rate": round(rate([s["has_citation"] for s in answered]), 3) if answered else None,
         "cited_relevant_rate": round(rate(cited), 3) if cited else None,
         "mean_latency_s": avg(s["latency_s"] for _, s in scored),
+        "median_latency_s": round(median(s["latency_s"] for _, s in scored), 2) if scored else None,
         "mean_input_tokens": avg(s["input_tokens"] for _, s in scored),
         "mean_output_tokens": avg(s["output_tokens"] for _, s in scored),
         "cost_usd_paid_tier_total": round(sum(s["cost_usd_paid_tier"] for _, s in scored), 4),
