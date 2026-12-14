@@ -11,8 +11,8 @@ from .base import LLMClient
 
 class OllamaClient(LLMClient):
     def __init__(self, base_url: str, model: str, temperature: float = 0,
-                 num_ctx: int = 8192, num_predict: int = 1024, seed: int = 42,
-                 timeout_s: float = 600):
+                 num_ctx: int = 8192, num_predict: int = 512, seed: int = 42,
+                 timeout_s: float = 600, stop: list[str] | None = None):
         """num_ctx: domyślne okno Ollamy (4096) jest za małe na k=5 chunków po 512 tokenów
         + instrukcję - Ollama po cichu obcięłaby początek promptu, czyli instrukcję.
         seed + temperature 0: powtarzalne odpowiedzi w eksperymentach."""
@@ -23,6 +23,9 @@ class OllamaClient(LLMClient):
         self.num_predict = num_predict
         self.seed = seed
         self.timeout_s = timeout_s
+        # qwen2.5 przy tabelach potrafi nie zakończyć tury i dopisywać kolejną
+        # ("user\nFragmenty: ...") aż do num_predict - stop ucina to od razu
+        self.stop = stop or []
         self.name = f"ollama:{model}"
 
     def generate(self, prompt: str, system: str | None = None) -> LLMResponse:
@@ -37,6 +40,7 @@ class OllamaClient(LLMClient):
                 "num_ctx": self.num_ctx,
                 "num_predict": self.num_predict,
                 "seed": self.seed,
+                **({"stop": self.stop} if self.stop else {}),
             },
         }
         t0 = time.perf_counter()

@@ -29,7 +29,8 @@ local:
   base_url: http://localhost:11434
   model: qwen2.5:7b
   num_ctx: 8192                 # domyślne 4096 nie mieści k=5 chunków po 512 tokenów
-  num_predict: 1024             # limit długości odpowiedzi
+  num_predict: 512              # limit długości odpowiedzi (poprawne mają ~50-150 tokenów)
+  stop: ["<|im_start|>", "\nuser\n"]   # koniec tury czatu (qwen2.5 bywa, że go nie generuje)
   seed: 42                      # razem z temperature 0: powtarzalne odpowiedzi
 
 api:
@@ -54,5 +55,14 @@ experiments:
     chunk_sizes: [128, 256, 512]
     ks: [3, 5]
     method: semantic
+    llm: local
   E2:
     methods: [keyword, semantic, hybrid]
+    chunk_size: null            # null = najlepsza konfiguracja z E1 (results/E1_summary.csv)
+    k: null
+    llm: local
+  E3:
+    llms: [local, api]
+    chunk_size: null            # null = najlepsze z E1
+    k: null
+    method: null                # null = najlepsza metoda z E2

@@ -96,9 +96,9 @@ def cmd_ask(cfg: dict, question: str, show_chunks: bool = False) -> None:
           f"{response.output_tokens} wyj.]")
 
 
-def cmd_evaluate(cfg: dict, experiment: str) -> None:
+def cmd_evaluate(cfg: dict, experiment: str, limit: int | None = None) -> None:
     from eval.run_experiments import run_experiment
-    run_experiment(cfg, experiment)
+    run_experiment(cfg, experiment, limit)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -128,6 +128,7 @@ def main(argv: list[str] | None = None) -> None:
 
     e = sub.add_parser("evaluate", help="uruchom eksperyment")
     e.add_argument("--experiment", choices=["E1", "E2", "E3"], required=True)
+    e.add_argument("--limit", type=int, help="tylko pierwsze N pytań (próba)")
 
     args = p.parse_args(argv)
     load_dotenv()
@@ -141,7 +142,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "ask":
         cmd_ask(cfg, args.question, args.show_chunks)
     elif args.command == "evaluate":
-        cmd_evaluate(cfg, args.experiment)
+        cmd_evaluate(cfg, args.experiment, args.limit)
 
 
 if __name__ == "__main__":

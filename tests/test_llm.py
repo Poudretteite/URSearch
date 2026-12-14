@@ -23,7 +23,9 @@ def test_ollama_sends_options_and_reads_tokens(monkeypatch):
                                              "prompt_eval_count": 812, "eval_count": 40})
 
     monkeypatch.setattr("rag.llm.ollama_client.requests.post", fake_post)
-    resp = OllamaClient("http://localhost:11434/", "qwen2.5:7b", num_ctx=8192).generate("P", system="S")
+    resp = OllamaClient("http://localhost:11434/", "qwen2.5:7b", num_ctx=8192,
+                        stop=["<|im_start|>"]).generate("P", system="S")
+    assert sent["json"]["options"]["stop"] == ["<|im_start|>"]
     assert sent["url"] == "http://localhost:11434/api/chat"
     assert sent["json"]["messages"] == [{"role": "system", "content": "S"}, {"role": "user", "content": "P"}]
     assert sent["json"]["stream"] is False
