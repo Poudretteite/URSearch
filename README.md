@@ -34,11 +34,16 @@ dokumentów - wtedy trzeba zaktualizować `manifest.yaml`.
 ## Użycie
 
 ```powershell
-python -m rag.cli build-index --chunk-size 256
+python -m rag.cli build-index --all              # indeksy 128/256/512 (lub --chunk-size 256)
 python -m rag.cli ask "Jak złożyć wniosek o egzamin poprawkowy?" --method hybrid --k 5
 python -m rag.cli evaluate --experiment E1
 pytest
 ```
+
+Pierwsze `build-index` pobiera model embeddingów `intfloat/multilingual-e5-base`
+(ok. 1,1 GB) z Hugging Face do lokalnej pamięci podręcznej. Indeks każdego rozmiaru
+to katalog `indexes/chunk_<rozmiar>/` z plikami `faiss.index`, `bm25.pkl`,
+`chunks.jsonl` i `meta.json` (parametry budowy).
 
 ## Struktura
 

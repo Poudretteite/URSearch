@@ -3,6 +3,7 @@
 Przykłady:
     python -m rag.cli download
     python -m rag.cli build-index --chunk-size 256
+    python -m rag.cli build-index --all
     python -m rag.cli ask "Jak złożyć wniosek o egzamin poprawkowy?" --method hybrid --k 5
     python -m rag.cli evaluate --experiment E1
 """
@@ -23,9 +24,44 @@ def cmd_download(cfg: dict, force: bool) -> None:
         raise SystemExit(f"Nie pobrano {len(errors)} dokumentów")
 
 
-def cmd_build_index(cfg: dict) -> None:
-    """loader -> chunker -> indexer dla cfg['chunk_size']."""
-    raise NotImplementedError
+def cmd_build_index(cfg: dict, all_sizes: bool = False) -> None:
+    """loader -> chunker -> indexer dla cfg['chunk_size'] (lub wszystkich rozmiarów z E1).
+
+    Dokumenty, tokenizer i model embeddingów wczytywane są raz dla wszystkich rozmiarów.
+    """
+    import time
+    from datetime import date
+
+    from sentence_transformers import SentenceTransformer
+
+    from .chunker import chunk_documents, e5_token_counter
+    from .config import index_path, load_yaml
+    from .indexer import build_index
+    from .loader import load_manifest_documents
+
+    manifest = load_yaml(cfg["manifest"])
+    docs = load_manifest_documents(manifest, cfg["raw_dir"])
+    print(f"Wczytano {len(docs)} dokumentów")
+    count_tokens, reserved = e5_token_counter(cfg["embedding_model"], cfg["passage_prefix"])
+    model = SentenceTransformer(cfg["embedding_model"], device="cpu")
+
+    sizes = cfg["experiments"]["E1"]["chunk_sizes"] if all_sizes else [cfg["chunk_size"]]
+    for size in sizes:
+        t0 = time.perf_counter()
+        chunks = chunk_documents(docs, size, cfg["overlap_ratio"], count_tokens, reserved)
+        out = index_path(cfg, size)
+        meta = {
+            "chunk_size": size,
+            "overlap_ratio": cfg["overlap_ratio"],
+            "reserved_tokens": reserved,
+            "embedding_model": cfg["embedding_model"],
+            "corpus_download_date": str(manifest.get("download_date")),
+            "documents": [d.id for d in docs],
+            "built": date.today().isoformat(),
+        }
+        print(f"chunk_size={size}: {len(chunks)} chunków -> {out}")
+        build_index(chunks, out, model, cfg["passage_prefix"], meta)
+        print(f"  gotowe w {time.perf_counter() - t0:.0f} s")
 
 
 def cmd_ask(cfg: dict, question: str) -> None:
@@ -52,6 +88,8 @@ def main(argv: list[str] | None = None) -> None:
 
     b = sub.add_parser("build-index", help="zbuduj indeksy dla danego rozmiaru chunka")
     b.add_argument("--chunk-size", type=int, dest="chunk_size")
+    b.add_argument("--all", action="store_true", dest="all_sizes",
+                   help="zbuduj indeksy dla wszystkich rozmiarów z eksperymentu E1")
 
     a = sub.add_parser("ask", help="zadaj pytanie")
     a.add_argument("question")
@@ -70,7 +108,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "download":
         cmd_download(cfg, args.force)
     elif args.command == "build-index":
-        cmd_build_index(cfg)
+        cmd_build_index(cfg, args.all_sizes)
     elif args.command == "ask":
         cmd_ask(cfg, args.question)
     elif args.command == "evaluate":
