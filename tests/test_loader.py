@@ -59,3 +59,36 @@ def test_docx_keeps_order_of_paragraphs_and_tables(tmp_path):
 
 def test_clean_pages_normalizes_whitespace():
     assert clean_pages(["  a   b \n\n\n c\t"]) == ["a b\nc"]
+
+
+def test_clean_pages_removes_page_numbers():
+    pages = ["§ 1\nTreść pierwszej strony.\n1", "Treść drugiej strony.\n2", "Strona 3 z 3\nKoniec."]
+    assert clean_pages(pages) == ["§ 1\nTreść pierwszej strony.", "Treść drugiej strony.", "Koniec."]
+
+
+def test_clean_pages_removes_repeated_header_only_at_page_edges():
+    header = "Regulamin Domów Studenckich UR"
+    pages = [f"{header}\nTreść {i}.\nAkapit." for i in range(3)]
+    pages[1] = f"{header}\nZgodnie z treścią:\nAkapit.\n{header}\nobowiązuje od 2026 r.\nKoniec."
+    cleaned = clean_pages(pages)
+    assert cleaned[0] == "Treść 0.\nAkapit."
+    # wystąpienie w środku strony (nie na krawędzi) zostaje
+    assert header in cleaned[1].split("\n")
+    assert not cleaned[1].startswith(header)
+
+
+def test_clean_pages_keeps_lines_repeated_on_few_pages():
+    # 2 wystąpienia na krawędziach 3 stron to za mało, by uznać linię za stopkę
+    pages = ["Rektor\nTreść 1.", "Treść 2.", "Treść 3.\nRektor"]
+    assert clean_pages(pages) == pages
+
+
+def test_clean_pages_keeps_table_rows_with_different_dates():
+    # różne daty na krawędziach stron nie mogą zostać wzięte za stopkę
+    pages = [f"Zjazd {n}\n{d}.11.2026 r. | {d + 7}.11.2026 r." for n, d in enumerate((1, 8, 15))]
+    assert clean_pages(pages) == pages
+
+
+def test_clean_pages_joins_hyphenated_words():
+    assert clean_pages(["Wniosek o stypen-\ndium socjalne\n- I rata"]) == ["Wniosek o stypendium socjalne\n- I rata"]
+    assert clean_pages(["sty­pendium"]) == ["stypendium"]

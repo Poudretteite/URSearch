@@ -186,14 +186,70 @@ def load_manifest_documents(manifest: dict, raw_dir: str | Path) -> list[Documen
     return [load_document(e, raw_dir, base_url, date) for e in manifest["documents"]]
 
 
-def clean_pages(pages: list[str]) -> list[str]:
-    """Normalizuje białe znaki w każdej linii i usuwa puste linie.
+# --- Czyszczenie --------------------------------------------------------------
 
-    TODO (następny krok): usuwanie powtarzających się nagłówków/stopek,
-    samych numerów stron i dzielenia wyrazów na końcu linii.
+EDGE_LINES = 2          # ile linii od góry i od dołu strony uznajemy za nagłówek/stopkę
+MIN_PAGES_FOR_REPEATS = 3
+MIN_REPEATS = 3          # nagłówek/stopka musi wystąpić na co najmniej tylu stronach
+PAGE_NUMBER = re.compile(r"^(?:-\s*)?(?:str(?:ona)?\.?\s*)?\d{1,3}(?:\s*(?:z|/)\s*\d{1,3})?(?:\s*-)?$",
+                         re.IGNORECASE)
+HYPHEN_BREAK = re.compile(r"(\w)-\n([a-ząćęłńóśźż])")
+SOFT_HYPHEN = "­"
+
+
+def _normalize_lines(page: str) -> list[str]:
+    lines = (" ".join(line.split()) for line in page.replace(SOFT_HYPHEN, "").split("\n"))
+    return [line for line in lines if line]
+
+
+def _edge_key(line: str) -> str:
+    """Klucz do porównywania linii między stronami. Porównanie dokładne (bez
+    maskowania cyfr): po zamianie cyfr np. różne daty w tabeli wyglądałyby
+    identycznie i zostałyby wzięte za stopkę. Zmienne numery stron usuwa PAGE_NUMBER."""
+    return line.lower()
+
+
+def _edge_indices(n_lines: int) -> set[int]:
+    return set(range(min(EDGE_LINES, n_lines))) | set(range(max(0, n_lines - EDGE_LINES), n_lines))
+
+
+def find_repeated_edge_lines(pages: list[list[str]]) -> set[str]:
+    """Klucze linii, które stoją na krawędzi (EDGE_LINES od góry/dołu) co najmniej
+    połowy stron dokumentu i nie rzadziej niż MIN_REPEATS razy - powtarzające się
+    nagłówki i stopki."""
+    if len(pages) < MIN_PAGES_FOR_REPEATS:
+        return set()
+    counts: dict[str, int] = {}
+    for lines in pages:
+        for key in {_edge_key(lines[i]) for i in _edge_indices(len(lines))}:
+            counts[key] = counts.get(key, 0) + 1
+    threshold = max(MIN_REPEATS, (len(pages) + 1) // 2)
+    return {key for key, c in counts.items() if c >= threshold}
+
+
+def clean_pages(pages: list[str]) -> list[str]:
+    """Czyści tekst stron jednego dokumentu:
+
+    1. normalizuje białe znaki, usuwa puste linie i miękkie łączniki,
+    2. usuwa powtarzające się nagłówki/stopki - tylko z krawędzi stron,
+       więc to samo zdanie w treści zostaje,
+    3. usuwa same numery stron w pierwszej lub ostatniej linii strony,
+    4. skleja wyrazy przeniesione z łącznikiem ("stypen-\\ndium" -> "stypendium"),
+       gdy następna linia zaczyna się małą literą.
     """
+    pages_lines = [_normalize_lines(p) for p in pages]
+    repeated = find_repeated_edge_lines(pages_lines)
+
     cleaned = []
-    for page in pages:
-        lines = (" ".join(line.split()) for line in page.split("\n"))
-        cleaned.append("\n".join(line for line in lines if line))
+    for lines in pages_lines:
+        edges = _edge_indices(len(lines))
+        kept = [
+            line for i, line in enumerate(lines)
+            if not (i in edges and _edge_key(line) in repeated)
+        ]
+        if kept and PAGE_NUMBER.match(kept[-1]):
+            kept.pop()
+        if kept and PAGE_NUMBER.match(kept[0]):
+            kept.pop(0)
+        cleaned.append(HYPHEN_BREAK.sub(r"\1\2", "\n".join(kept)))
     return cleaned
