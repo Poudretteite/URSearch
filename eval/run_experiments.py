@@ -23,7 +23,7 @@ from typing import Any, Iterable
 
 from rag.config import index_path, load_yaml
 from rag.indexer import CHUNKS_FILE, load_chunks
-from rag.models import Chunk, Evidence, ReferenceQuestion
+from rag.models import Chunk, Evidence, ReferenceQuestion, RetrievedChunk
 
 from .metrics import (evidence_coverage, first_relevant_rank, key_fact_coverage,
                       mean_reciprocal_rank, rate, recall_at_k)
@@ -71,6 +71,13 @@ class AnswerCache:
 
     def get(self, model: str, config: str, qid: str) -> dict[str, str] | None:
         return self.rows.get((model, config, qid))
+
+    def retrieved_ids(self, config: str, qid: str) -> list[str] | None:
+        """Fragmenty znalezione już dla tej konfiguracji i pytania (przy dowolnym modelu)."""
+        for (_, cfg_name, question_id), row in self.rows.items():
+            if cfg_name == config and question_id == qid:
+                return [c for c in row["retrieved_ids"].split(";") if c]
+        return None
 
     def add(self, row: dict[str, Any]) -> None:
         new_file = not self.path.exists()
@@ -121,6 +128,15 @@ class Runner:
             self._chunks[size] = {c.id: c for c in load_chunks(index_path(self.cfg, size) / CHUNKS_FILE)}
         return self._chunks[size]
 
+    def retrieve(self, q: ReferenceQuestion, size: int, k: int, method: str) -> list[RetrievedChunk]:
+        """Wyszukiwanie nie zależy od LLM, więc wynik zapisany przy innym modelu jest używany
+        ponownie - w E3 oba modele dostają dokładnie te same fragmenty. Score nie jest
+        zapisywany w answers.csv (i nie trafia do promptu), stąd 0.0."""
+        ids = self.cache.retrieved_ids(config_name(size, k, method), q.id)
+        if ids is None:
+            return self.retriever(size).retrieve(q.question, k, method)
+        return [RetrievedChunk(self.chunks(size)[c], 0.0, rank) for rank, c in enumerate(ids, 1)]
+
     def run(self, size: int, k: int, method: str, llm: str) -> list[dict[str, str]]:
         """Odpowiedzi na wszystkie pytania w danej konfiguracji (z cache albo nowe)."""
         from rag.generator import Generator
@@ -132,7 +148,7 @@ class Runner:
         generator = Generator(client, self.cfg["refusal_sentence"], self.doc_meta)
         t_start = time.perf_counter()
         for i, q in enumerate(todo, 1):
-            retrieved = self.retriever(size).retrieve(q.question, k, method)
+            retrieved = self.retrieve(q, size, k, method)
             response, citations, refused = generator.answer(q.question, retrieved)
             self.cache.add({
                 "model": client.name, "config": config, "chunk_size": size, "k": k,

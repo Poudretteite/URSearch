@@ -34,7 +34,7 @@ jakość a koszt i czas, model lokalny a komercyjny, wpływ parametrów wyszukiw
 | `python -m rag.cli download` | pobiera 23 dokumenty z manifestu do `data/raw/` |
 | `python -m rag.cli build-index --all` | ekstrakcja, czyszczenie, podział na chunki, indeksy dla 128/256/512 tokenów |
 | `python -m rag.cli ask "pytanie" [--method] [--k] [--llm] [--show-chunks]` | odpowiedź z cytowaniami `[n]` i listą źródeł |
-| `python -m rag.cli evaluate --experiment E1/E2/E3 [--limit N]` | eksperymenty, tabele CSV i wykresy |
+| `python -m rag.cli evaluate --experiment E1/E2/E3/E4 [--limit N]` | eksperymenty, tabele CSV i wykresy (E4: analiza ocen) |
 | `python -m eval.check_questions` | kontrola zbioru pytań referencyjnych |
 
 Przykłady (rzeczywiste odpowiedzi z eksperymentu E2: hybryda, chunk 512, k=5, qwen2.5:7b):
@@ -77,7 +77,7 @@ Zrealizowano wszystkie funkcje ze specyfikacji Etapu 2. **Zmiany zakresu** wzgl�
 - **Koszt i opóźnienie** - pomiar czasu i tokenów każdej odpowiedzi, koszt według cennika.
 - **Halucynacje i odmowa** - instrukcja odmowy i pytania bez odpowiedzi w zbiorze testowym.
 - **Ewaluacja** - zbiór referencyjny, metryki automatyczne (recall@k, MRR, pokrycie faktów)
-  i ocena ręczna.
+  i ocena treści odpowiedzi.
 
 ## 4. Architektura, decyzje projektowe i technologie
 
@@ -92,12 +92,12 @@ rag/retriever.py   keyword / semantic / hybrid (RRF)
 rag/generator.py   prompt, wywołanie LLM, cytowania, wykrywanie odmowy
 rag/llm/           OllamaClient, ApiClient (Gemini), wspólny interfejs LLMClient
 rag/cli.py         wiersz poleceń
-eval/              metryki, eksperymenty E1-E4, wykresy, kontrola pytań
-scripts/           dokumentacja Markdown -> PDF, paczka .zip
-tests/             61 testów jednostkowych (pytest), bez sieci i bez pobierania modeli
+eval/              metryki, eksperymenty E1-E4, wykresy, kontrola pytań i progu trafności
+scripts/           dokumentacja Markdown -> PDF, diagram, paczka .zip
+tests/             62 testy jednostkowe (pytest), bez sieci i bez pobierania modeli
 ```
 
-[UZUPEŁNIĆ: diagram architektury z Etapu 2]
+![Architektura](architektura.png)
 
 ### 4.2 Technologie
 
@@ -155,12 +155,16 @@ VRAM, więc Ollama dzieli go między CPU i GPU (ok. 55/45); generacja ok. 9 toke
   limit 512 tokenów odpowiedzi, sekwencje stopu na znaczniki tury czatu - qwen2.5 przy
   tabelach potrafił nie zakończyć odpowiedzi i generować do limitu (ponad 200 s).
 - Gemini: odstęp 7 s między zapytaniami i ponawianie po błędach 429/5xx (limity darmowego tieru).
+  Po wyczerpaniu limitu dziennego program kończy pracę od razu, a przy następnym uruchomieniu
+  wznawia od brakujących odpowiedzi.
 
 **Ewaluacja**
 - Trafność chunka ustalana z cytatu-dowodu (≥50% słów cytatu w tej samej kolejności,
   z tego samego dokumentu), a nie z id chunka - jeden zbiór pytań działa dla każdego rozmiaru.
 - Wszystkie odpowiedzi zapisywane po każdym pytaniu w jednym pliku cache; metryki liczone
   z surowych danych przy każdym podsumowaniu.
+- W E3 drugi model dostaje zapisane wyniki wyszukiwania pierwszego, więc oba odpowiadają na
+  podstawie identycznych fragmentów.
 
 ## 5. Przepływ danych
 
@@ -192,7 +196,7 @@ python -m rag.cli ask "Ile razy można wziąć urlop krótkoterminowy?" --method
 Model komercyjny: darmowy klucz z https://aistudio.google.com/apikey w zmiennej
 `GEMINI_API_KEY` lub w pliku `.env` (wzór: `.env.example`), potem `--llm api`.
 
-Testy: `pytest` (61 testów, bez sieci i bez pobierania modeli).
+Testy: `pytest` (62 testy, bez sieci i bez pobierania modeli).
 
 ## 7. Wyniki eksperymentów
 
@@ -237,9 +241,10 @@ Recall, MRR i pokrycie faktów liczone na 25 pytaniach z odpowiedzią, poprawne 
 ![E1](../results/E1.png)
 
 **Wnioski.**
-- Większy chunk wyraźnie poprawia wyszukiwanie: recall rośnie z 0.76-0.84 do 0.92, a pokrycie
-  dowodów dla pytań multi z 0.40 do 0.70. Regulaminy mają długie paragrafy z wyliczeniami;
-  mały chunk rozcina odpowiedź, a pytanie i odpowiedź trafiają do różnych fragmentów.
+- Przy progu trafności z eksperymentu (50% słów cytatu) większy chunk daje wyższy recall
+  (0.92 wobec 0.76-0.84), ale część tej przewagi to skutek łagodnego progu - patrz tabela niżej.
+  Przy progu 90% konfiguracje 256/k=5 i 512/k=5 mają ten sam recall (0.84). Chunk 512 zachowuje
+  wyższy MRR (0.72 wobec 0.64) i pokrycie dowodów multi (0.50 wobec 0.40).
 - Większe k pomaga głównie przy małych chunkach (128: 0.76 → 0.80, 256: 0.76 → 0.84);
   przy 512 recall się nie zmienia, ale pokrycie faktów rośnie (0.68 → 0.71).
 - Ceną jest kontekst: konfiguracja 512/k=5 wysyła do modelu 4,6 razy więcej tokenów niż 128/k=3.
@@ -247,7 +252,24 @@ Recall, MRR i pokrycie faktów liczone na 25 pytaniach z odpowiedzią, poprawne 
   odpowiedzi, a nie przetwarzanie promptu; przy płatnym API różnica tokenów byłaby kosztem.
 - Model odmawia w 100% pytań bez odpowiedzi, ale też w 8-24% pytań z odpowiedzią (fałszywe odmowy).
 - Do E2 i E3 wybrano 512 tokenów i k=5 (najwyższe pokrycie faktów, przy remisie - recall).
+- Przewaga 512/k=5 nad 256/k=5 w pokryciu faktów (0.71 wobec 0.69) to mniej niż jedno pytanie.
+  Przy płatnym API rozsądnym wyborem byłoby 256/k=5: podobna jakość, o 44% mniej tokenów wejścia.
 - Różnice rzędu 1 pytania (0.04 w recall) nie są istotne przy 25 pytaniach.
+
+**Czułość na próg trafności.** Długi chunk łatwiej przekracza próg 50%, bo zawiera więcej
+przypadkowo pasujących słów (np. w q13 i q25 za trafny uznano fragment bez właściwej odpowiedzi).
+Dlatego te same zapisane wyniki przeliczono dla ostrzejszego progu (`python -m eval.threshold_check`):
+
+| Chunk | k | Metoda | Recall, próg 50% | Recall, próg 90% | MRR, próg 90% | Pokrycie multi, próg 90% |
+|---|---|---|---|---|---|---|
+| 128 | 3 | semantyczna | 0.76 | 0.72 | 0.61 | 0.40 |
+| 128 | 5 | semantyczna | 0.80 | 0.76 | 0.62 | 0.50 |
+| 256 | 3 | semantyczna | 0.76 | 0.72 | 0.61 | 0.40 |
+| 256 | 5 | semantyczna | 0.84 | 0.84 | 0.64 | 0.40 |
+| 512 | 3 | semantyczna | 0.92 | 0.76 | 0.70 | 0.50 |
+| 512 | 5 | semantyczna | 0.92 | 0.84 | 0.72 | 0.50 |
+| 512 | 5 | słownikowa | 0.92 | 0.84 | 0.72 | 0.60 |
+| 512 | 5 | hybrydowa | 0.92 | 0.84 | 0.67 | 0.60 |
 
 ### 7.4 E2: metody wyszukiwania
 
@@ -266,8 +288,10 @@ Chunk 512, k=5, model lokalny. Odpowiedzi dla metody semantycznej pochodzą z E1
   BM25 i hybryda nie znajdują q14 (stawka w tabeli opłat) i q15 (terminy rat), semantyczna - q14
   i q16 (termin opłaty za akademik), które BM25 znajduje na 1. pozycji. Metody są komplementarne,
   co uzasadnia ich łączenie.
-- Hybryda daje najwyższe pokrycie faktów (0.82 wobec 0.69-0.71) i najwyższe pokrycie dowodów
-  dla pytań multi (0.80) - łączenie rankingów dostarcza modelowi więcej różnych trafnych fragmentów.
+- Hybryda daje najwyższe pokrycie faktów (0.82 wobec 0.69-0.71, czyli równowartość ok. 3 pytań
+  z 25). Przewaga nie wynika z samego recall, który jest równy przy obu progach; przy progu 90%
+  hybryda i BM25 mają też równe pokrycie dowodów multi (0.60). Część różnicy to zachowanie modelu
+  na tych samych dowodach (np. q01 i q04: fragment na 1. pozycji, a odpowiedzi różne).
 - BM25 przy chunkach 512 radzi sobie lepiej, niż sugerował podgląd na chunkach 128 (recall 0.64):
   długi fragment zawiera więcej słów pytania, co częściowo kompensuje brak stemmingu.
 - Poprawne odmowy: 100% dla każdej metody.
@@ -275,20 +299,100 @@ Chunk 512, k=5, model lokalny. Odpowiedzi dla metody semantycznej pochodzą z E1
 
 ### 7.5 E3: model lokalny a komercyjny
 
-[UZUPEŁNIĆ: ocena ręczna, trafność cytowań, czas średni i mediana, koszt na pytanie]
+Chunk 512, k=5, wyszukiwanie hybrydowe, 30 pytań na model. Oba modele dostały identyczne fragmenty
+(30/30 pytań), więc różnice wynikają z generacji, a nie z wyszukiwania.
+
+| Miara | qwen2.5:7b (lokalny) | Gemini 3.8 Flash (API) |
+|---|---|---|
+| Odpowiedzi poprawne | 23/30 (77%) | 24/30 (80%) |
+| Częściowo poprawne | 5/30 (17%) | 4/30 (13%) |
+| Błędne | 2/30 (7%) | 2/30 (7%) |
+| Poprawne: single / multi / bez odpowiedzi | 16/20, 2/5, 5/5 | 17/20, 2/5, 5/5 |
+| Pokrycie faktów (automatyczne) | 0.82 | 0.83 |
+| Poprawne cytowania (ocena treści) | 16/21 (76%) | 23/23 (100%) |
+| Fałszywe odmowy | 3/25 (12%) | 2/25 (8%) |
+| Czas: średnia / mediana | 18.8 s / 16.9 s | 59.4 s / 43.6 s |
+| Czas: najkrótszy / najdłuższy | 9.0 s / 62.3 s | 2.6 s / 223.1 s |
+| Tokeny wejścia / wyjścia (śr.) | 3649 / 57 | 3168 / 513 (z tokenami „thinking”) |
+| Koszt faktyczny | 0 USD | 0 USD (darmowy tier) |
+| Koszt według cennika | nie dotyczy | 0.129 USD za 30 pytań, ok. 0.0043 USD za pytanie |
+
+Cennik płatnego tieru: 0.75 USD za 1 mln tokenów wejścia i 3.75 USD za 1 mln tokenów wyjścia.
+
+**Sposób oceny.** Oceny (poprawna / częściowa / błędna), poprawność cytowań i przyczyny błędów
+przygotował asystent AI (Claude), porównując każdą odpowiedź z odpowiedzią wzorcową i z treścią
+cytowanych fragmentów. Ocena nie była ślepa: model, który udzielił odpowiedzi, był znany.
+Uzasadnienia są w kolumnie `notes` pliku `results/E3_answers.csv`.
+
+**Wnioski.**
+- Jakość treści jest praktycznie taka sama: różnica to jedno pytanie (q08) na 30. Przy tych samych
+  fragmentach mały model lokalny wystarcza do większości pytań o regulaminy.
+- Wyraźna różnica dotyczy cytowań. Model lokalny w 5 z 21 ocenionych odpowiedzi wskazał fragment,
+  który nie potwierdza treści (np. q04: poprawna kwota, zły numer źródła). W Gemini takich
+  przypadków nie było. W systemie, w którym użytkownik ma sprawdzać źródło, to istotna wada.
+- Modele inaczej zachowują się przy niepełnych dowodach. W q23 brakowało fragmentu z datą graniczną
+  egzaminów komisyjnych: qwen podał błędną datę, a Gemini napisał, że dokumenty jej nie określają.
+- Gemini był w tym pomiarze wolniejszy i bardzo nierówny (2.6-223 s). Czas nie zależał wyraźnie od
+  długości odpowiedzi, a serwer często zwracał błąd 503 (przeciążenie), więc prawdopodobną
+  przyczyną jest obciążenie darmowego tieru. Wyniku nie należy przenosić na płatne API.
+- Oba modele odmówiły we wszystkich 5 pytaniach bez odpowiedzi.
+- Odpowiedź Gemini na q25 jest ucięta w pół zdania przez limit 2048 tokenów wyjścia, który obejmuje
+  też tokeny „thinking”. To jedyny taki przypadek; odpowiedzi nie generowano ponownie.
 
 ### 7.6 E4: analiza błędów
 
-[UZUPEŁNIĆ: przyczyny błędów (retrieval / generacja / brak odmowy / zbędna odmowa / ekstrakcja),
-porównanie oceny ręcznej z pokryciem faktów]
+Przyczyny odpowiedzi ocenionych jako częściowe lub błędne:
 
-Obserwacje zebrane w trakcie pracy, do uwzględnienia w analizie:
-- pytanie z nazwą potoczną („urlop dziekański” zamiast „urlop krótkoterminowy”): wyszukiwanie
-  zwraca właściwy paragraf, a qwen2.5:7b odmawia - błąd generacji, nie wyszukiwania,
-- wiersz tabeli opłat (stawka za godzinę na kierunku) nie trafia do top 5 w żadnej metodzie -
-  jeden wiersz wśród ok. 100 podobnych,
-- qwen2.5:7b przy fragmentach z tabelami bywa, że przechodzi na język chiński i nie kończy
-  odpowiedzi.
+| Przyczyna | qwen2.5:7b | Gemini 3.8 Flash |
+|---|---|---|
+| Wyszukiwanie (brak potrzebnego fragmentu w top 5) | 6 | 6 |
+| Zbędna odmowa | 1 | 0 |
+| Generacja | 0 | 0 |
+| Brak odmowy | 0 | 0 |
+| Ekstrakcja | 0 | 0 |
+| **Razem** | **7** | **6** |
+
+Przyjęto zasadę: jeśli potrzebnego fragmentu nie było w top 5, przyczyną jest wyszukiwanie, nawet
+gdy model dodatkowo popełnił błąd. Dotyczy to q23 i q25 w modelu lokalnym, który brak fragmentu
+zastąpił nieprawdziwą informacją.
+
+Sześć błędów wyszukiwania to te same pytania w obu modelach:
+
+| Pytanie | Czego zabrakło w top 5 | Skutek |
+|---|---|---|
+| q13 | paragraf o podaniu promptu przy użyciu AI | odpowiedź niepełna |
+| q14 | wiersz tabeli opłat ze stawką dla kierunku | odmowa (Gemini), sam numer źródła (qwen) |
+| q15 | fragment zasad opłat o ratach | odmowa w obu modelach |
+| q21 | tabela z wysokością świadczeń | termin poprawny, brak kwoty |
+| q23 | data graniczna egzaminów komisyjnych | qwen podał błędną datę |
+| q25 | wykluczenie stypendium przy wpisie warunkowym | qwen: błędny wniosek; Gemini: brak jasnej odpowiedzi |
+
+**Wnioski.**
+- Wąskim gardłem jest wyszukiwanie, nie model językowy: odpowiada za 12 z 13 ocen gorszych niż
+  „poprawna”. Wymiana modelu na lepszy prawie nie zmienia wyniku.
+- Recall@5 = 0.92 oznacza tylko 2 chybione pytania, a ocena treści pokazuje 6. Powody są dwa:
+  recall jest spełniony, gdy znaleziono choć jeden z wymaganych fragmentów (q21, q23, q25), oraz
+  łagodny próg 50% słów cytatu uznaje fragment podobny, ale bez odpowiedzi (q13).
+- Najtrudniejsze są pytania multi (2/5 w obu modelach): jedno zapytanie musi trafić w fragmenty
+  z różnych dokumentów. Pomogłoby rozbicie pytania na części albo większe k z rerankerem.
+- Stawka dla konkretnego kierunku (q14) nie trafiła do top 5 w żadnej metodzie przy chunku 512:
+  to jeden wiersz wśród ok. 100 podobnych.
+- Zbędna odmowa (q08, qwen): model podał poprawną treść i dopisał zdanie odmowy. Podobnie
+  zachowywał się w próbach z nazwą potoczną („urlop dziekański” zamiast „urlop krótkoterminowy”):
+  właściwy paragraf był znaleziony, a model odmawiał.
+
+**Zgodność oceny treści z pokryciem faktów.** Średnie pokrycie faktów w grupach ocen:
+
+| Ocena | qwen2.5:7b | Gemini 3.8 Flash |
+|---|---|---|
+| poprawna | 0.97 (18) | 0.97 (19) |
+| częściowa | 0.60 (5) | 0.58 (4) |
+| błędna | 0.00 (2) | 0.00 (2) |
+
+W nawiasach liczba pytań z odpowiedzią. Metryka automatyczna dobrze porządkuje odpowiedzi, więc
+nadaje się do porównywania konfiguracji w E1 i E2. Nie wykrywa jednak sprzecznej odmowy (q08:
+pokrycie 1.0, ocena częściowa), a poprawną odpowiedź innymi słowami potrafi zaniżyć (q24 w modelu
+lokalnym i q20 w Gemini: pokrycie 0.5, ocena poprawna).
 
 ## 8. Ograniczenia i możliwy rozwój
 
@@ -299,15 +403,19 @@ Obserwacje zebrane w trakcie pracy, do uwzględnienia w analizie:
 - Model lokalny 7B: wrażliwy na nazwy potoczne, czasem nie kończy odpowiedzi; Ollama nie jest
   w pełni powtarzalna mimo temperatury 0 i stałego seeda (cache kontekstu zmienia obliczenia
   przy decyzjach „na granicy”).
-- Zbiór 30 pytań przygotowała jedna osoba - wyniki są orientacyjne, różnice rzędu
+- Zbiór ma tylko 30 pytań - wyniki są orientacyjne, różnice rzędu
   jednego-dwóch pytań (3-7 punktów procentowych) nie są istotne.
 - Korpus to stan z 12.12.2026; strona uczelni zmienia adresy i wersje dokumentów.
-- Darmowy tier Gemini: limity zapytań; treści zapytań mogą być wykorzystane przez Google
+- Próg trafności 50% słów cytatu jest łagodny i zawyża recall długich chunków (tabela w 7.3).
+- Oceny w E3 i E4 przygotował asystent AI, a nie niezależni oceniający; ocena nie była ślepa.
+- Darmowy tier Gemini: 20 zapytań na dobę i częste błędy 503, przez co E3 trwał trzy dni; treści zapytań mogą być wykorzystane przez Google
   (tu bez znaczenia - dokumenty są publiczne).
+- Windows Smart App Control może sporadycznie blokować bibliotekę faiss (niepodpisany plik DLL).
 
 **Możliwy rozwój**
 - lematyzacja dla BM25 (np. Morfeusz/spaCy dla polskiego),
-- reranker (cross-encoder) na kandydatach z hybrydy,
+- reranker (cross-encoder) na kandydatach z hybrydy i rozbijanie pytań złożonych na części -
+  według E4 to poprawa wyszukiwania dałaby najwięcej,
 - większy polski model lokalny (np. Bielik) lub kwantyzacja mieszcząca się w VRAM,
 - automatyczna aktualizacja korpusu ze strony uczelni,
 - interfejs WWW lub czat na stronie uczelni.

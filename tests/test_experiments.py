@@ -67,6 +67,20 @@ def setup(tmp_path):
     return cfg, make_runner, llm, tmp_path
 
 
+def test_second_model_reuses_saved_retrieval(setup):
+    _, make_runner, _, _ = setup
+    first = make_runner().run(128, 2, "semantic", "local")
+    other = ScriptedLLM()
+    other.name = "fake:other"
+    runner = make_runner()
+    runner._clients["api"] = other
+    runner._retrievers.clear()
+    runner.retriever = lambda size: pytest.fail("wyszukiwanie nie powinno być powtarzane")
+    second = runner.run(128, 2, "semantic", "api")
+    assert other.calls == 3
+    assert [r["retrieved_ids"] for r in second] == [r["retrieved_ids"] for r in first]
+
+
 def test_run_caches_and_resumes(setup):
     cfg, make_runner, llm, _ = setup
     rows = make_runner().run(128, 2, "semantic", "local")

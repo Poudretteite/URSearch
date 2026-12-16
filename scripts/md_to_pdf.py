@@ -21,7 +21,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (Image, ListFlowable, ListItem, Paragraph, Preformatted,
+from reportlab.platypus import (Image, ListFlowable, CondPageBreak, ListItem, Paragraph, Preformatted,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 FONT_DIR = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
@@ -66,6 +66,7 @@ def inline(text: str) -> str:
 def table(lines: list[str], width: float):
     rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in lines]
     rows = [r for r in rows if not all(re.fullmatch(r":?-{3,}:?", c) for c in r)]
+    rows = [[re.sub(r"(\d) s\b", "\\1\u00a0s", c) for c in r] for r in rows]  # nie rozdzielaj "11.3 s"
     data = [[Paragraph(inline(c), STYLES["cellh" if i == 0 else "cell"]) for c in r]
             for i, r in enumerate(rows)]
     # minimum kolumny = najdłuższe słowo (żeby nie łamać słów), reszta szerokości
@@ -76,13 +77,16 @@ def table(lines: list[str], width: float):
     def plain(c: str) -> str:
         return re.sub(r"[*`]", "", c)
 
-    def word_w(c: str, j: int) -> float:
-        font = "DV-B" if j == 0 else "DV"
-        return max((pdfmetrics.stringWidth(w, font, 8) for w in plain(c).split()), default=0)
+    def text_w(text: str, cell: str, row: int) -> float:
+        font = "DV-B" if row == 0 or "**" in cell else "DV"
+        return pdfmetrics.stringWidth(text, font, 8)
+
+    def word_w(c: str, row: int) -> float:
+        return max((text_w(w, c, row) for w in plain(c).split(" ")), default=0)
 
     cols = [[r[j] if j < len(r) else "" for r in rows] for j in range(n)]
     mins = [max(word_w(c, i) for i, c in enumerate(col)) + pad for col in cols]
-    full = [max(pdfmetrics.stringWidth(plain(c), "DV", 8) for c in col) + pad for col in cols]
+    full = [max(text_w(plain(c), c, i) for i, c in enumerate(col)) + pad for col in cols]
     if sum(full) <= width:
         widths = full
     else:
@@ -128,7 +132,12 @@ def convert(src: Path, dst: Path) -> None:
 
     def flush():
         if para:
-            story.append(Paragraph(inline(" ".join(para)), STYLES["p"]))
+            text = " ".join(para)
+            p = Paragraph(inline(text), STYLES["p"])
+            # śródtytuł (cały akapit pogrubiony) nie zostaje sam na dole strony
+            if re.fullmatch(r"\*\*[^*]+\*\*", text):
+                story.append(CondPageBreak(2 * cm))
+            story.append(p)
             para.clear()
 
     while i < len(lines):
@@ -194,6 +203,7 @@ def convert(src: Path, dst: Path) -> None:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if len(sys.argv) != 3:
         sys.exit("Użycie: python scripts/md_to_pdf.py WEJŚCIE.md WYJŚCIE.pdf")
     convert(Path(sys.argv[1]), Path(sys.argv[2]))

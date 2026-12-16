@@ -49,6 +49,7 @@ python -m rag.cli evaluate --experiment E1       # ~30-45 min na modelu lokalnym
 python -m rag.cli evaluate --experiment E2
 python -m rag.cli evaluate --experiment E3       # wymaga GEMINI_API_KEY
 python -m rag.cli evaluate --experiment E4       # po ręcznej ocenie E3_answers.csv
+python -m eval.threshold_check                   # recall przy ostrzejszym progu trafności
 python -m rag.cli evaluate --experiment E1 --limit 2   # szybka próba na 2 pytaniach
 ```
 
@@ -82,6 +83,6 @@ Przed zapisem skrypt sprawdza, czy w żadnym pliku nie ma klucza API.
 
 - `rag/` - loader, chunker, indexer, retriever (keyword/semantic/hybrid RRF), generator, klienci LLM, CLI
 - `eval/` - metryki, eksperymenty E1-E4, wykresy
-- `scripts/` - konwersja dokumentacji do PDF, paczka .zip
+- `scripts/` - konwersja dokumentacji do PDF, diagram architektury, paczka .zip
 - `data/questions.yaml` - zbiór pytań referencyjnych
 - `indexes/`, `results/` - pliki generowane
